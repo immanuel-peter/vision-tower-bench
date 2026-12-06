@@ -14,24 +14,26 @@ from vtb.adapters.dinov2 import DINOv2Adapter
 from vtb.adapters.dinov3 import DINOv3Adapter
 from vtb.adapters.gemma4 import Gemma4Adapter
 from vtb.adapters.glm5 import GLM5Adapter
+from vtb.adapters.hy4 import Hy4Adapter, Hy4FlashAdapter
 from vtb.adapters.kimi_k26 import KimiK26Adapter
 from vtb.adapters.mimo26 import MiMo26FlashAdapter, MiMo26ProAdapter
 from vtb.adapters.minimax_m3 import MiniMaxM3Adapter, MiniMaxM31FlashAdapter
 from vtb.adapters.mistral_large4 import MistralLarge4Adapter
 from vtb.adapters.moonvit_v2 import KimiK31ProAdapter, MoonViTV2Adapter
-from vtb.adapters.nemotron_omni import NemotronOmniAdapter
-from vtb.adapters.nemotron35 import Nemotron35BoltAdapter, Nemotron35SuperAdapter
 from vtb.adapters.muse_glimmer import MuseGlimmerAdapter
+from vtb.adapters.nemotron35 import Nemotron35BoltAdapter, Nemotron35SuperAdapter
+from vtb.adapters.nemotron_omni import NemotronOmniAdapter
+from vtb.adapters.pe import Inkling2MiniAdapter, Inkling2SmallAdapter, PELangLAdapter
 from vtb.adapters.qwen3_5 import Qwen3_5Adapter, Qwen38FlashNextAdapter
 from vtb.adapters.siglip2 import SigLIP2Adapter
 from vtb.extract import ADAPTERS
+from vtb.roster import ROSTER
 
-RESOLUTION = 448
-
-# Tower grid side, merged grid side, and the widths each Stage should produce.
+# Tower grid side, merged grid side, and the widths each Stage should produce
+# at each adapter's default_resolution.
 EXPECTED = {
     DINOv2Adapter: (32, None, 1024, None, None),
-    DINOv3Adapter: (28, None, 1024, None, None),
+    DINOv3Adapter: (32, None, 1024, None, None),
     SigLIP2Adapter: (32, None, 1152, None, None),
     MoonViTV2Adapter: (32, 16, 1024, 4096, 7168),
     KimiK31ProAdapter: (32, 16, 1024, 4096, 7168),
@@ -50,9 +52,14 @@ EXPECTED = {
     MiMo26ProAdapter: (28, 14, 1280, 5120, 6144),
     MiMo26FlashAdapter: (28, 14, 1280, 5120, 4096),
     MistralLarge4Adapter: (32, 16, 2048, 2048, 6144),
+    PELangLAdapter: (32, None, 1024, None, None),
+    Inkling2SmallAdapter: (32, 16, 1024, 4096, 4608),
+    Inkling2MiniAdapter: (32, 16, 1024, 4096, 2304),
+    Hy4FlashAdapter: (32, 16, 1152, 4608, 3072),
+    Hy4Adapter: (32, 16, 1536, 6144, 6144),
 }
 
-pytestmark = pytest.mark.skipif(
+needs_weights = pytest.mark.skipif(
     os.environ.get("VTB_SKIP_WEIGHTS") == "1", reason="VTB_SKIP_WEIGHTS=1"
 )
 
@@ -64,14 +71,27 @@ def image():
 
 def test_every_roster_adapter_is_registered_for_extraction():
     assert set(ADAPTERS.values()) == set(EXPECTED)
+    for tower in ROSTER:
+        tower_side, merged_side, tower_w, merged_w, projected_w = EXPECTED[
+            tower.adapter()
+        ]
+        declared = set(tower.stages())
+        assert ("tower" in declared) == (tower_side is not None and tower_w is not None)
+        assert ("merged" in declared) == (
+            merged_side is not None and merged_w is not None
+        )
+        assert ("projected" in declared) == (
+            merged_side is not None and projected_w is not None
+        )
 
 
+@needs_weights
 @pytest.mark.parametrize("adapter_class", EXPECTED, ids=lambda c: c.__name__)
 def test_adapter_yields_every_stage_at_the_expected_shape(adapter_class, image):
     tower_side, merged_side, tower_width, merged_width, projected_width = EXPECTED[
         adapter_class
     ]
-    adapter = adapter_class(resolution=RESOLUTION, device="cpu", dtype=torch.float32)
+    adapter = adapter_class(device="cpu", dtype=torch.float32)
     assert isinstance(adapter, TowerAdapter)
     batch = adapter.collate([adapter.preprocess()(image)])
     assert isinstance(batch, dict)
@@ -109,9 +129,10 @@ MERGE_LAYOUT = {
 }
 
 
+@needs_weights
 @pytest.mark.parametrize("adapter_class", MERGE_LAYOUT, ids=lambda c: c.__name__)
 def test_merging_only_regroups_tower_tokens(adapter_class, image):
-    adapter = adapter_class(resolution=RESOLUTION, device="cpu", dtype=torch.bfloat16)
+    adapter = adapter_class(device="cpu", dtype=torch.bfloat16)
     batch = adapter.collate([adapter.preprocess()(image)])
     yielded = {(b.stage, b.layer_index): b for b in adapter.extract(batch, ["one"])}
 
