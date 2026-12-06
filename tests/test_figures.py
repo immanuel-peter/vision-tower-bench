@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from vtb.roster import ROSTER
+
 pytest.importorskip("matplotlib")
 
 ROOT = Path(__file__).parents[1]
@@ -55,6 +57,49 @@ def test_projector_intervals_read_only_geometry_and_correspondence(
     monkeypatch.setattr(FIGURE_SCRIPT, "RESULTS", tmp_path)
 
     assert set(FIGURE_SCRIPT.projector_intervals()) == {"depth-matched", "navi"}
+
+
+def test_projector_intervals_prefers_longest_delimited_suffix_match(
+    tmp_path, monkeypatch
+):
+    bootstrap = tmp_path / "bootstrap"
+    bootstrap.mkdir()
+    advantage = {"first_advantage": {"point_estimate": 0.1, "lower": 0.0, "upper": 0.2}}
+    for model in ("hy4", "mini_hy4", "mini-hy4"):
+        (
+            bootstrap / f"geometry-depth-matched-{model}-projected-vs-tower.json"
+        ).write_text(json.dumps(advantage))
+    monkeypatch.setattr(FIGURE_SCRIPT, "RESULTS", tmp_path)
+    monkeypatch.setattr(FIGURE_SCRIPT, "PROJECTORS", ("hy4", "mini_hy4", "mini-hy4"))
+
+    rows = FIGURE_SCRIPT.projector_intervals()["depth-matched"]
+    assert {row[0] for row in rows} == {"hy4", "mini_hy4", "mini-hy4"}
+
+
+def test_projector_intervals_rejects_partial_slug_suffix(tmp_path, monkeypatch):
+    bootstrap = tmp_path / "bootstrap"
+    bootstrap.mkdir()
+    advantage = {"first_advantage": {"point_estimate": 0.1, "lower": 0.0, "upper": 0.2}}
+    (bootstrap / "geometry-depth-matched-not_hy4-projected-vs-tower.json").write_text(
+        json.dumps(advantage)
+    )
+    monkeypatch.setattr(FIGURE_SCRIPT, "RESULTS", tmp_path)
+    monkeypatch.setattr(FIGURE_SCRIPT, "PROJECTORS", ("hy4",))
+
+    with pytest.raises(ValueError):
+        FIGURE_SCRIPT.projector_intervals()
+
+
+def test_stage_sets_match_roster_adapter_stages():
+    assert FIGURE_SCRIPT.PROJECTORS == tuple(
+        tower.slug for tower in ROSTER if "projected" in tower.stages()
+    )
+    assert FIGURE_SCRIPT.NO_TOWER_STAGE == frozenset(
+        tower.slug for tower in ROSTER if "tower" not in tower.stages()
+    )
+    assert FIGURE_SCRIPT.TOWER_STAGE == tuple(
+        tower.slug for tower in ROSTER if "tower" in tower.stages()
+    )
 
 
 def test_label_budget_series_overlays_standardized_directory(tmp_path, monkeypatch):
