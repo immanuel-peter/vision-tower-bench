@@ -1,4 +1,3 @@
-from vtb.methods import descriptor as reducer_method
 import argparse
 import hashlib
 import json
@@ -9,6 +8,7 @@ import torch
 from torch import nn
 
 from vtb import cache, probe
+from vtb.methods import descriptor as reducer_method
 
 # The eleven points PLAN.md specifies, extended below the old 3e-4 floor after the
 # roster run found 107 of 112 attention cells selecting it.

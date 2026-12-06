@@ -16,17 +16,23 @@ from safetensors.torch import load_file
 from vtb.adapters.base import Inputs
 from vtb.adapters.common import (
     IMAGENET_MEAN as IMAGE_MEAN,
+)
+from vtb.adapters.common import (
     IMAGENET_STD as IMAGE_STD,
+)
+from vtb.adapters.common import (
     PatchPreprocess,
+    capture_outputs,
     default_device,
     depth_points,
     make_batch,
     pack_patches,
+)
+from vtb.adapters.common import (
     raster as merge_raster,
 )
 from vtb.bundle import write_bundle, write_json
 from vtb.feature_batch import FeatureBatch
-from vtb.images import square_crop  # noqa: F401  re-exported for tests
 from vtb.models.mimo26 import MiMoVisionConfig, MiMoVisionModel
 from vtb.provenance import log_loaded, open_release
 from vtb.shards import load_prefixed
@@ -263,28 +269,15 @@ class MiMo26Adapter:
         if len(grid) != len(image_ids):
             raise ValueError("grid/image ID count differs")
         visual = self.model.visual
-        captured = {}
-        handles = []
-
-        def capture(key):
-            def hook(_module, _args, output):
-                captured[key] = output.detach()
-
-            return hook
-
-        for layer in self.depth_points():
-            handles.append(
-                visual.blocks[layer - 1].register_forward_hook(capture(layer))
-            )
         # merged includes the parent's LayerNorm, immediately before merger MLP.
-        handles.append(visual.merger.ln_q.register_forward_hook(capture("merged")))
-        try:
+        targets: dict[int | str, torch.nn.Module] = {
+            layer: visual.blocks[layer - 1] for layer in self.depth_points()
+        }
+        targets["merged"] = visual.merger.ln_q
+        with capture_outputs(targets) as captured:
             projected = self.model(
                 inputs["pixel_values"].to(self.device, self.dtype), grid
             )
-        finally:
-            for handle in handles:
-                handle.remove()
 
         for layer in self.depth_points():
             column_major = visual.vit_window_attn_types[layer - 1] == 1

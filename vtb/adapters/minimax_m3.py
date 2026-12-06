@@ -23,6 +23,7 @@ from vtb.adapters.common import (
     CLIP_MEAN,
     CLIP_STD,
     PatchPreprocess,
+    capture_outputs,
     default_device,
     depth_points,
     make_batch,
@@ -298,16 +299,6 @@ class MiniMaxAdapter:
     @torch.inference_mode()
     def extract(self, inputs: Inputs, image_ids: list[str]) -> Iterator[FeatureBatch]:
         points = self.depth_points()
-        captured: dict[int, list[torch.Tensor]] = {}
-        handles = []
-
-        def capture(layer: int):
-            def hook(_module, _args, output):
-                tokens = output[0] if isinstance(output, tuple) else output
-                captured.setdefault(layer, []).append(tokens.detach())
-
-            return hook
-
         grid = inputs["grid_thw"]
         if len(grid) != len(image_ids) or not len(image_ids):
             raise ValueError("grid/image ID count differs or batch is empty")
@@ -316,24 +307,21 @@ class MiniMaxAdapter:
         counts = grid.prod(dim=1).tolist()
         if sum(counts) != len(inputs["pixel_values"]):
             raise ValueError("grid does not describe the input patch count")
-        for layer in points:
-            handles.append(
-                self.model.layers[layer - 1].register_forward_hook(capture(layer))
-            )
+        targets = {layer: self.model.layers[layer - 1] for layer in points}
+        captured: dict[int, list[torch.Tensor]] = {layer: [] for layer in points}
         outputs = []
-        try:
-            # The native HF model packs all inputs into one attention sequence.
-            # Isolate unrelated images so cached features cannot depend on peers.
-            for pixels, image_grid in zip(inputs["pixel_values"].split(counts), grid):
+        # The native HF model packs all inputs into one attention sequence.
+        # Isolate unrelated images so cached features cannot depend on peers.
+        for pixels, image_grid in zip(inputs["pixel_values"].split(counts), grid):
+            with capture_outputs(targets) as step:
                 outputs.append(
                     self.model(
                         pixels.to(self.device, self.dtype),
                         image_grid.unsqueeze(0).to(self.device),
                     ).last_hidden_state
                 )
-        finally:
-            for handle in handles:
-                handle.remove()
+            for layer in points:
+                captured[layer].append(step[layer])
 
         rows = len(image_ids)
         width = self.model.config.hidden_size

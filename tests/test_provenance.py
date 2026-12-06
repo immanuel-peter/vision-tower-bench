@@ -118,5 +118,5 @@ def test_bundle_override_replaces_the_hub_and_is_provenance_checked(
     )
     monkeypatch.setenv(f"VTB_{checkpoint.name.upper()}_BUNDLE", str(tmp_path))
     with pytest.raises(ValueError, match="provenance"):
-        checkpoint.bundle
+        _ = checkpoint.bundle
     assert hub == []

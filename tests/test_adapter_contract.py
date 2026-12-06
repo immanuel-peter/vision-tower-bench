@@ -10,7 +10,13 @@ from torch import nn
 from vtb import extract
 from vtb.adapters import common, mimo26, nemotron35
 from vtb.adapters.base import TowerAdapter
-from vtb.adapters.common import PatchPreprocess, depth_points, make_batch, raster
+from vtb.adapters.common import (
+    PatchPreprocess,
+    capture_outputs,
+    depth_points,
+    make_batch,
+    raster,
+)
 from vtb.adapters.dinov3 import DINOv3Adapter
 from vtb.adapters.hy4 import Hy4TowerAdapter
 from vtb.adapters.pe import Inkling2Adapter
@@ -108,6 +114,36 @@ def test_depth_points_are_even_and_end_at_the_final_layer():
     for n in (0, 25):
         with pytest.raises(ValueError, match="depth count"):
             depth_points(24, n)
+
+
+def test_capture_outputs_detaches_unwraps_tuples_and_removes_hooks_on_error():
+    class TupleBlock(nn.Module):
+        def forward(self, x):
+            return (x * 2, x * 3)
+
+    first, second = nn.Linear(4, 4), TupleBlock()
+    x = torch.randn(2, 4, requires_grad=True)
+    with capture_outputs({"first": first, "second": second}) as captured:
+        y = second(first(x))[0]
+        assert y.requires_grad
+    assert not captured["first"].requires_grad
+    assert not captured["second"].requires_grad
+    assert torch.equal(captured["second"], captured["first"] * 2)
+    assert not first._forward_hooks and not second._forward_hooks
+
+    with pytest.raises(RuntimeError, match="boom"):
+        with capture_outputs({1: first, 2: second}):
+            raise RuntimeError("boom")
+    assert not first._forward_hooks and not second._forward_hooks
+
+    class BrokenTarget:
+        def register_forward_hook(self, _hook):
+            raise RuntimeError("register failed")
+
+    with pytest.raises(RuntimeError, match="register failed"):
+        with capture_outputs({1: first, 2: BrokenTarget()}):
+            pass
+    assert not first._forward_hooks
 
 
 @pytest.mark.parametrize(

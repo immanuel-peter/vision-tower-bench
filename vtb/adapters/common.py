@@ -1,11 +1,16 @@
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from math import isqrt
+from typing import TypeVar
 
 import torch
 from torchvision import transforms
 
 from vtb.feature_batch import FeatureBatch
 from vtb.images import square_crop
+
+K = TypeVar("K")
 
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
@@ -26,6 +31,30 @@ def depth_points(num_layers: int, n: int = 8) -> list[int]:
     if not 1 <= n <= num_layers:
         raise ValueError(f"depth count must be between 1 and {num_layers}")
     return [round(num_layers * (k + 1) / n) for k in range(n)]
+
+
+@contextmanager
+def capture_outputs(
+    targets: Mapping[K, torch.nn.Module],
+) -> Iterator[dict[K, torch.Tensor]]:
+    """Record detached forward outputs for each keyed module and always remove hooks."""
+    captured: dict[K, torch.Tensor] = {}
+    handles = []
+
+    def bind(key: K):
+        def hook(_module, _args, output):
+            tokens = output[0] if isinstance(output, tuple) else output
+            captured[key] = tokens.detach()
+
+        return hook
+
+    try:
+        for key, module in targets.items():
+            handles.append(module.register_forward_hook(bind(key)))
+        yield captured
+    finally:
+        for handle in handles:
+            handle.remove()
 
 
 def make_batch(

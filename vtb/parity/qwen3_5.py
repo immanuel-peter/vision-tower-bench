@@ -13,6 +13,7 @@ from safetensors.torch import load_file
 from transformers.models.qwen4_exp.configuration_qwen4_exp import Qwen4ExpVisionConfig
 from transformers.models.qwen4_exp.modeling_qwen4_exp import Qwen4ExpVisionModel
 
+from vtb.adapters.common import capture_outputs
 from vtb.adapters.qwen3_5 import (
     FLASH_NEXT,
     MERGE_SIZE,
@@ -62,24 +63,15 @@ def native_parent(
     for resolution in resolutions:
         adapter.resolution = resolution
         inputs = adapter.collate([adapter.preprocess()(image) for image in images])
-        captured, handles = {}, []
-        for layer in adapter.depth_points():
-            handles.append(
-                reference.blocks[layer - 1].register_forward_hook(
-                    lambda _m, _a, output, layer=layer: captured.update(
-                        {layer: output.detach()}
-                    )
-                )
-            )
-        try:
+        targets = {
+            layer: reference.blocks[layer - 1] for layer in adapter.depth_points()
+        }
+        with capture_outputs(targets) as captured:
             with torch.inference_mode():
                 expected = reference(
                     inputs["hidden_states"].to(adapter.device, dtype),
                     inputs["grid_thw"].to(adapter.device),
                 )
-        finally:
-            for handle in handles:
-                handle.remove()
         side = resolution // PATCH_SIZE
         for batch in adapter.extract(inputs, [str(i) for i in range(len(images))]):
             if batch.stage == "tower":

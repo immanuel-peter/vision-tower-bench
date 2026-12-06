@@ -14,15 +14,14 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from huggingface_hub import hf_hub_download
 from PIL import Image
 from safetensors.torch import load_file
-from huggingface_hub import hf_hub_download
 from transformers import AutoConfig
 from transformers.activations import ACT2FN
 from transformers.dynamic_module_utils import get_class_from_dynamic_module
 from transformers.integrations import use_kernel_forward_from_hub
 
-from vtb.parity import compare, weights_match
 from vtb.adapters.nemotron35 import (
     BOLT,
     SUPER,
@@ -31,6 +30,7 @@ from vtb.adapters.nemotron35 import (
     Preprocess,
     source_weights,
 )
+from vtb.parity import compare, weights_match
 
 ADAPTERS = {SUPER.name: Nemotron35SuperAdapter, BOLT.name: Nemotron35BoltAdapter}
 # The parent's RADIO stem casts its patch projection to BF16, so the reference only runs in BF16.
