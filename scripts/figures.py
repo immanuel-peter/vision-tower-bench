@@ -70,13 +70,13 @@ SOURCES = {
     ],
 }
 TOWERS: tuple[str, ...] = SLUGS
+_STAGES: dict[str, tuple[str, ...]] = {tower.slug: tower.stages() for tower in ROSTER}
 PROJECTORS: tuple[str, ...] = tuple(
-    model
-    for model in TOWERS
-    if model not in ("dinov2", "siglip2", "dinov3", "pe_lang_l")
+    model for model in TOWERS if "projected" in _STAGES[model]
 )
-# Bolt is released without its Tower Stage, so it appears only where merged or projected cells count.
-NO_TOWER_STAGE = frozenset({"nemotron35_bolt"})
+NO_TOWER_STAGE: frozenset[str] = frozenset(
+    model for model in TOWERS if "tower" not in _STAGES[model]
+)
 TOWER_STAGE: tuple[str, ...] = tuple(
     model for model in TOWERS if model not in NO_TOWER_STAGE
 )
@@ -143,10 +143,10 @@ def projector_intervals() -> dict[str, list[tuple[str, float, float, float]]]:
     for path in sorted(set(paths)):
         stem = path.stem.removesuffix("-projected-vs-tower")
         rest = stem.split("-", 1)[1]
-        matches = [tower for tower in PROJECTORS if rest.endswith(tower)]
-        if len(matches) != 1:
-            raise ValueError(f"cannot map {path} to one Projector")
-        model = matches[0]
+        matches = [tower for tower in PROJECTORS if rest.endswith(f"-{tower}")]
+        if not matches:
+            raise ValueError(f"cannot map {path} to a Projector")
+        model = max(matches, key=len)
         if (
             "projector_intervals" in overrides.get(model, {})
             and path.parent == RESULTS / "bootstrap"
