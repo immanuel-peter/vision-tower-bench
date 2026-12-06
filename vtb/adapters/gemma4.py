@@ -25,7 +25,6 @@ from vtb.shards import load_prefixed
 
 MODEL_ID = "immanuelpeter/Gemma4-31B-Vision"
 
-# google/gemma-4-31B-it is where export reads both halves from.
 SOURCE_REPO = "google/gemma-4-31B-it"
 SOURCE_REVISION = "842da3794eaa0b77d5f08bae87a17459d91ff475"
 VISION_SHARD = "model-00001-of-00002.safetensors"

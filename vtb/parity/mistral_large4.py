@@ -14,7 +14,7 @@ calls PyTorch's memory-efficient SDPA kernel, which PyTorch adapted from the
 xformers kernel, in the input dtype and the reference's own (batch, sequence,
 head, dim) layout. ``run(..., reference_attention="explicit")`` instead computes
 softmax(q k^T / sqrt(d)) v in float32, head by head. ``BlockDiagonalMask``
-keeps the xformers semantics. ``tests/test_mistral_large4.py`` checks both against
+keeps the xformers semantics. ``tests/test_parity.py`` checks both against
 direct formulas. Only one image is packed per reference call, and the
 reference ``TransformerBlock`` does not forward the mask to attention anyway.
 """

@@ -29,7 +29,6 @@ MODEL_ID = "immanuelpeter/MoonViT-K2.6"
 PROJECTOR_FILE = "projector.safetensors"
 PROJECTOR_CONFIG = "projector_config.json"
 
-# Kimi K2.6 is where export reads both halves from.
 SOURCE_REPO = "moonshotai/Kimi-K2.6"
 SOURCE_SHARDS = (
     "model-00063-of-000064.safetensors",
