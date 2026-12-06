@@ -15,6 +15,7 @@ class TowerAdapter(Protocol):
 
     Constructors take ``resolution=None, dtype=torch.bfloat16, device=None``.
     ``None`` resolves to ``default_resolution`` and ``common.default_device()``.
+    Adapters that cannot batch images declare ``max_batch_size = 1``.
     ``extract`` yields one FeatureBatch per Tower depth point, then the merged
     and projected Stages the adapter declares, all as raster-order patch tokens.
     """
