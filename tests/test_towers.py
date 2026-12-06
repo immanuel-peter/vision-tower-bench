@@ -781,6 +781,15 @@ def test_hy4_rejects_mismatched_pixels_and_ids(tiny_hy4_adapter, checkpoint):
         list(adapter.extract({"pixel_values": torch.randn(2, 3, 64, 64)}, ["a"]))
 
 
+@pytest.mark.parametrize("slug", ["kimi_k26", "moonvit_v2", "kimi_k31_pro"])
+def test_single_image_adapters_reject_multi_image_batches(slug):
+    adapter_class = BY_SLUG[slug].adapter()
+    assert adapter_class.max_batch_size == 1
+    adapter = adapter_class.__new__(adapter_class)
+    with pytest.raises(ValueError, match="batch size 1"):
+        list(adapter.extract({}, ["a", "b"]))
+
+
 def test_hy4_preprocess_normalizes_and_converts_grayscale():
     pixels = preprocess_for("hy4")(Image.new("L", (640, 480), 64))
     torch.testing.assert_close(pixels, torch.full_like(pixels, 2 * (64 / 255) - 1))

@@ -14,15 +14,16 @@ from vtb.feature_batch import FeatureBatch
 
 
 @pytest.mark.parametrize(
-    "model,batch_size,batches",
+    "model,max_batch_size,batch_size,batches",
     [
-        ("moonvit_v2", 1, [1, 1]),
-        ("kimi_k31_pro", 1, [1, 1]),
-        ("other", 16, [2]),
+        ("kimi_k26", 1, 1, [1, 1]),
+        ("moonvit_v2", 1, 1, [1, 1]),
+        ("kimi_k31_pro", 1, 1, [1, 1]),
+        ("other", None, 16, [2]),
     ],
 )
 def test_extract_cli_chooses_a_working_default_batch(
-    monkeypatch, tmp_path, model, batch_size, batches
+    monkeypatch, tmp_path, model, max_batch_size, batch_size, batches
 ):
     images = tmp_path / "images"
     images.mkdir()
@@ -59,6 +60,9 @@ def test_extract_cli_chooses_a_working_default_batch(
                 resolution=self.resolution,
             )
 
+    if max_batch_size is not None:
+        Adapter.max_batch_size = max_batch_size
+
     monkeypatch.setitem(extract.ADAPTERS, model, Adapter)
     monkeypatch.setattr(
         sys,
@@ -85,14 +89,14 @@ def test_extract_cli_chooses_a_working_default_batch(
     assert summary["images"] == 2 and summary["batch_size"] == batch_size
 
 
-@pytest.mark.parametrize("model", ["moonvit_v2", "kimi_k31_pro"])
+@pytest.mark.parametrize("model", ["kimi_k26", "moonvit_v2", "kimi_k31_pro"])
 def test_invalid_kimi_batch_fails_before_loading_weights(
     monkeypatch, tmp_path, capsys, model
 ):
-    def forbidden(**kwargs):
+    def forbidden(self, **kwargs):
         pytest.fail("invalid batch must be rejected before loading the adapter")
 
-    monkeypatch.setitem(extract.ADAPTERS, model, forbidden)
+    monkeypatch.setattr(extract.ADAPTERS[model], "__init__", forbidden)
     monkeypatch.setattr(
         sys,
         "argv",
