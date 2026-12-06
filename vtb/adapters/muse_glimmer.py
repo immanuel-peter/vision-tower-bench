@@ -33,7 +33,6 @@ MODEL_ID = "immanuelpeter/Muse-Glimmer-Vision"
 PROJECTOR_FILE = "projector.safetensors"
 PROJECTOR_CONFIG = "projector_config.json"
 
-# Muse Glimmer 30B is where export reads both halves from.
 SOURCE_REPO = "meta-models/Muse-Glimmer-30B"
 SOURCE_REVISION = "a4e59da52a7bc87ae7251dd5545c0dd437c44b68"
 SHARDS = ("model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors")

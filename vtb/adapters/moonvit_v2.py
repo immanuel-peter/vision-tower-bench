@@ -30,7 +30,6 @@ PATCH_SIZE = 14
 MODEL_ID = "immanuelpeter/MoonViT-V2"
 PROJECTOR_FILE = "projector.safetensors"
 
-# Kimi K3 is where export reads both halves from.
 SOURCE_REPO = "moonshotai/Kimi-K3"
 PROJECTOR_SHARD = "model-00095-of-000096.safetensors"
 PROJECTOR_PREFIX = "mm_projector."
