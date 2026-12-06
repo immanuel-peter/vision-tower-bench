@@ -19,9 +19,9 @@ from vtb.adapters.mimo26 import MiMo26FlashAdapter, MiMo26ProAdapter
 from vtb.adapters.minimax_m3 import MiniMaxM3Adapter, MiniMaxM31FlashAdapter
 from vtb.adapters.mistral_large4 import MistralLarge4Adapter
 from vtb.adapters.moonvit_v2 import KimiK31ProAdapter, MoonViTV2Adapter
-from vtb.adapters.nemotron_omni import NemotronOmniAdapter
-from vtb.adapters.nemotron35 import Nemotron35BoltAdapter, Nemotron35SuperAdapter
 from vtb.adapters.muse_glimmer import MuseGlimmerAdapter
+from vtb.adapters.nemotron35 import Nemotron35BoltAdapter, Nemotron35SuperAdapter
+from vtb.adapters.nemotron_omni import NemotronOmniAdapter
 from vtb.adapters.qwen3_5 import Qwen3_5Adapter, Qwen38FlashNextAdapter
 from vtb.adapters.siglip2 import SigLIP2Adapter
 from vtb.extract import ADAPTERS

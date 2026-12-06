@@ -10,6 +10,7 @@ from transformers.dynamic_module_utils import get_class_from_dynamic_module
 from vtb.adapters.base import Inputs
 from vtb.adapters.common import (
     ImagePreprocess,
+    capture_outputs,
     default_device,
     depth_points,
     make_batch,
@@ -236,26 +237,11 @@ class NemotronOmniAdapter:
     @torch.inference_mode()
     def extract(self, inputs: Inputs, image_ids: list[str]) -> Iterator[FeatureBatch]:
         points = self.depth_points()
-        captured: dict[int, torch.Tensor] = {}
-        handles = []
-
-        def capture(layer: int):
-            def hook(_module, _args, output):
-                tokens = output[0] if isinstance(output, tuple) else output
-                captured[layer] = tokens.detach()
-
-            return hook
-
         blocks = self.model.radio_model.model.blocks
-        for layer in points:
-            handles.append(blocks[layer - 1].register_forward_hook(capture(layer)))
-
+        targets = {layer: blocks[layer - 1] for layer in points}
         pixels = inputs["pixel_values"].to(self.device, self.dtype)
-        try:
+        with capture_outputs(targets) as captured:
             out = self.model(pixels)
-        finally:
-            for handle in handles:
-                handle.remove()
 
         rows = len(image_ids)
         height = pixels.shape[-2] // PATCH_SIZE

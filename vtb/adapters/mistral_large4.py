@@ -30,14 +30,10 @@ from vtb.adapters.common import (
 from vtb.bundle import write_bundle
 from vtb.bundle_manifest import copy_assets, write_manifest
 from vtb.feature_batch import FeatureBatch
-from vtb.models.pixtral_large4 import (  # noqa: F401  re-exported for tests and scripts
-    ATTENTION_BACKENDS,
+from vtb.models.pixtral_large4 import (
     PixtralLarge4VisionConfig,
     PixtralLarge4VisionModel,
-    block_forward,
     encode,
-    rotary_table,
-    rotate,
 )
 from vtb.provenance import check_provenance, log_loaded
 from vtb.shards import load_prefixed

@@ -5,9 +5,8 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from vtb import perturbation_run
+from vtb import methods, perturbation_run, probe_run
 from vtb.cross_run_bootstrap import perturbation
-from vtb import methods, probe_run
 
 
 def test_real_perturbation_producer_rejects_mixed_methods(tmp_path, monkeypatch):

@@ -15,6 +15,7 @@ from transformers.models.minimax_m3_vl.configuration_minimax_m3_vl import (
 )
 
 from vtb.adapters import minimax_m3 as mm
+from vtb.adapters.common import capture_outputs
 from vtb.parity import bit_exact, compare, weights_match
 from vtb.shards import load_prefixed
 
@@ -126,14 +127,10 @@ def validate(
             mm.Preprocess(resolution)(Image.fromarray(pixels)), values
         )
         grid = torch.tensor([[1, side, side]], device=device)
-        captures = {}
-        handles = [
-            reference.layers[i - 1].register_forward_hook(
-                lambda _m, _i, out, i=i: captures.__setitem__(i, out.detach())
-            )
-            for i in adapter.depth_points()
-        ]
-        try:
+        targets = {
+            layer: reference.layers[layer - 1] for layer in adapter.depth_points()
+        }
+        with capture_outputs(targets) as captures:
             with torch.inference_mode():
                 output = reference(values.to(device, dtype), grid).last_hidden_state
                 expected_projected = (
@@ -145,9 +142,6 @@ def validate(
                 reference.config.image_size = 672 if nominal != 672 else 2016
                 altered = reference(values.to(device, dtype), grid).last_hidden_state
                 reference.config.image_size = nominal
-        finally:
-            for handle in handles:
-                handle.remove()
         report["image_size_invariant"] &= torch.equal(output, altered)
         adapter.resolution = resolution
         for batch in adapter.extract(mm.collate([values]), ["fixed-21"]):

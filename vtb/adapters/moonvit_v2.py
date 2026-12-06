@@ -14,6 +14,7 @@ from vtb.adapters.base import Inputs
 from vtb.adapters.common import (
     HALF,
     PatchPreprocess,
+    capture_outputs,
     default_device,
     depth_points,
     make_batch,
@@ -125,32 +126,18 @@ class MoonViTV2Adapter:
                 "Kimi extraction requires batch size 1 for reproducible attention"
             )
         points = self.depth_points()
-        captured: dict[int, torch.Tensor] = {}
-        handles = []
-
-        def capture(layer: int):
-            def hook(_module, _args, output):
-                captured[layer] = output.detach()
-
-            return hook
-
-        for layer in points:
-            # Use the encoder output at the final layer to retain its norm.
-            target = (
-                self.model.encoder
-                if layer == self.num_layers
-                else self.model.encoder.blocks[layer - 1]
-            )
-            handles.append(target.register_forward_hook(capture(layer)))
-
-        try:
+        # Use the encoder output at the final layer to retain its norm.
+        targets = {
+            layer: self.model.encoder
+            if layer == self.num_layers
+            else self.model.encoder.blocks[layer - 1]
+            for layer in points
+        }
+        with capture_outputs(targets) as captured:
             merged = self.model(
                 inputs["pixel_values"].to(self.device, self.dtype),
                 inputs["grid_thws"].to(self.device),
             )
-        finally:
-            for handle in handles:
-                handle.remove()
 
         rows = len(image_ids)
         for layer in points:

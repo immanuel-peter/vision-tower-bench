@@ -11,6 +11,7 @@ from vtb.adapters.base import Inputs
 from vtb.adapters.common import (
     HALF,
     PatchPreprocess,
+    capture_outputs,
     default_device,
     depth_points,
     make_batch,
@@ -150,33 +151,15 @@ class DeepSeekV41Adapter:
         rows = len(image_ids)
         width = ARGS.vision_dim
         towers: dict[int, list[torch.Tensor]] = {layer: [] for layer in points}
-        last: list[torch.Tensor] = []
         merged: list[torch.Tensor] = []
         projected: list[torch.Tensor] = []
+        targets = {layer: self.model.blocks[layer - 1] for layer in points}
 
         for patches in inputs["patches"]:
-            captured: dict[int, torch.Tensor] = {}
-            handles = []
-
-            def capture(layer: int):
-                def hook(_module, _args, output):
-                    tokens = output[0] if isinstance(output, tuple) else output
-                    captured[layer] = tokens.detach()
-
-                return hook
-
-            for layer in points:
-                handles.append(
-                    self.model.blocks[layer - 1].register_forward_hook(capture(layer))
-                )
-            try:
+            with capture_outputs(targets) as captured:
                 tokens = self.model(patches.to(self.device, self.dtype), n_h, n_w)
-            finally:
-                for handle in handles:
-                    handle.remove()
             for layer in points:
                 towers[layer].append(captured[layer])
-            last.append(tokens)
             merged.append(self.aligner.unfold(tokens, n_h, n_w))
             projected.append(self.aligner(tokens, n_h, n_w))
 

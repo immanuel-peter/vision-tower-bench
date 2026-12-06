@@ -1,31 +1,30 @@
 import json
 import os
-from pathlib import Path
-
-from huggingface_hub import hf_hub_download
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 
 import torch
+from huggingface_hub import hf_hub_download
 from transformers import AutoModel, Qwen3_5VisionConfig, Qwen3_5VisionModel
-
-from vtb.bundle import write_bundle
-from vtb.bundle_manifest import copy_assets, write_manifest
-from vtb.shards import load_prefixed
 
 from vtb.adapters.base import Inputs
 from vtb.adapters.common import (
     HALF,
     PatchPreprocess,
+    capture_outputs,
     default_device,
     depth_points,
     make_batch,
     pack_patches,
     raster,
 )
+from vtb.bundle import write_bundle
+from vtb.bundle_manifest import copy_assets, write_manifest
 from vtb.feature_batch import FeatureBatch
 from vtb.provenance import check_provenance, log_loaded
+from vtb.shards import load_prefixed
 
 ROOT = Path(__file__).resolve().parents[2]
 VISION_PREFIX = "model.visual."
@@ -202,28 +201,12 @@ class QwenAdapter:
     @torch.inference_mode()
     def extract(self, inputs: Inputs, image_ids: list[str]) -> Iterator[FeatureBatch]:
         points = self.depth_points()
-        captured: dict[int, torch.Tensor] = {}
-        handles = []
-
-        def capture(layer: int):
-            def hook(_module, _args, output):
-                captured[layer] = output.detach()
-
-            return hook
-
-        for layer in points:
-            handles.append(
-                self.model.blocks[layer - 1].register_forward_hook(capture(layer))
-            )
-
-        try:
+        targets = {layer: self.model.blocks[layer - 1] for layer in points}
+        with capture_outputs(targets) as captured:
             out = self.model(
                 inputs["hidden_states"].to(self.device, self.dtype),
                 inputs["grid_thw"].to(self.device),
             )
-        finally:
-            for handle in handles:
-                handle.remove()
 
         rows = len(image_ids)
         width = self.model.config.hidden_size

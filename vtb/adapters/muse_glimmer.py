@@ -19,6 +19,7 @@ from vtb.adapters.base import Inputs
 from vtb.adapters.common import (
     HALF,
     ImagePreprocess,
+    capture_outputs,
     default_device,
     depth_points,
     make_batch,
@@ -199,32 +200,18 @@ class MuseGlimmerAdapter:
     @torch.inference_mode()
     def extract(self, inputs: Inputs, image_ids: list[str]) -> Iterator[FeatureBatch]:
         points = self.depth_points()
-        captured: dict[int, torch.Tensor] = {}
-        handles = []
-
-        def capture(layer: int):
-            def hook(_module, _args, output):
-                captured[layer] = output.detach()
-
-            return hook
-
-        for layer in points:
-            # ln_post runs after the window order is undone, so the deepest point keeps its norm.
-            target = (
-                self.model.ln_post
-                if layer == self.num_layers
-                else self.model.layers[layer - 1]
-            )
-            handles.append(target.register_forward_hook(capture(layer)))
-
+        # ln_post runs after the window order is undone, so the deepest point keeps its norm.
+        targets = {
+            layer: self.model.ln_post
+            if layer == self.num_layers
+            else self.model.layers[layer - 1]
+            for layer in points
+        }
         grid_thw = inputs["grid_thw"].to(self.device)
-        try:
+        with capture_outputs(targets) as captured:
             out = self.model(
                 inputs["pixel_values"].to(self.device, self.dtype), grid_thw
             )
-        finally:
-            for handle in handles:
-                handle.remove()
 
         rows = len(image_ids)
         width = self.model.config.hidden_size
