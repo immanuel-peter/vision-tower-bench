@@ -3,6 +3,7 @@
 Release correctness, conversions and forwards are checked against each parent in vtb/parity/.
 """
 
+import json
 import os
 import sys
 from types import SimpleNamespace
@@ -23,6 +24,7 @@ from transformers import (
 )
 
 from vtb.adapters import (
+    deepseek_v41,
     dinov3,
     hy4,
     mimo26,
@@ -397,6 +399,35 @@ def tiny_inkling_weights(
         }.items():
             shapes[f"layers.{index}.{name}"] = shape
     return {"backbone." + name: torch.randn(shape) for name, shape in shapes.items()}
+
+
+def test_deepseek_reads_each_prefix_from_the_shards_its_index_lists(
+    monkeypatch, tmp_path
+):
+    index = tmp_path / "index.json"
+    index.write_text(
+        json.dumps(
+            {
+                "weight_map": {
+                    "aligner.w1.weight": "model-00001.safetensors",
+                    "vision.patch_embed.proj.weight": "model-00001.safetensors",
+                    "embed.weight": "model-00002.safetensors",
+                    "vision.blocks.0.attn.wo.weight": "model-00004.safetensors",
+                    "vision.blocks.1.attn.wo.weight": "model-00003.safetensors",
+                    "layers.0.attn.wo.weight": "model-00003.safetensors",
+                }
+            }
+        )
+    )
+    monkeypatch.setattr(deepseek_v41, "hf_hub_download", lambda *_, **__: index)
+    assert deepseek_v41.source_shards(deepseek_v41.TOWER_PREFIX) == [
+        "model-00001.safetensors",
+        "model-00003.safetensors",
+        "model-00004.safetensors",
+    ]
+    assert deepseek_v41.source_shards(deepseek_v41.ALIGNER_PREFIX) == [
+        "model-00001.safetensors"
+    ]
 
 
 def test_inkling_remap_uses_every_tensor_once_and_names_every_timm_tensor():
