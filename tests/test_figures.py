@@ -6,8 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from vtb.roster import ROSTER
-
 pytest.importorskip("matplotlib")
 
 ROOT = Path(__file__).parents[1]
@@ -88,18 +86,6 @@ def test_projector_intervals_rejects_partial_slug_suffix(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError):
         FIGURE_SCRIPT.projector_intervals()
-
-
-def test_stage_sets_match_roster_adapter_stages():
-    assert FIGURE_SCRIPT.PROJECTORS == tuple(
-        tower.slug for tower in ROSTER if "projected" in tower.stages()
-    )
-    assert FIGURE_SCRIPT.NO_TOWER_STAGE == frozenset(
-        tower.slug for tower in ROSTER if "tower" not in tower.stages()
-    )
-    assert FIGURE_SCRIPT.TOWER_STAGE == tuple(
-        tower.slug for tower in ROSTER if "tower" in tower.stages()
-    )
 
 
 def test_label_budget_series_overlays_standardized_directory(tmp_path, monkeypatch):

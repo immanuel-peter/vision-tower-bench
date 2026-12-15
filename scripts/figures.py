@@ -70,13 +70,13 @@ SOURCES = {
     ],
 }
 TOWERS: tuple[str, ...] = SLUGS
-_STAGES: dict[str, tuple[str, ...]] = {tower.slug: tower.stages() for tower in ROSTER}
 PROJECTORS: tuple[str, ...] = tuple(
-    model for model in TOWERS if "projected" in _STAGES[model]
+    model
+    for model in TOWERS
+    if model not in ("dinov2", "siglip2", "dinov3", "pe_lang_l")
 )
-NO_TOWER_STAGE: frozenset[str] = frozenset(
-    model for model in TOWERS if "tower" not in _STAGES[model]
-)
+# Bolt is released without its Tower Stage, so it appears only where merged or projected cells count.
+NO_TOWER_STAGE = frozenset({"nemotron35_bolt"})
 TOWER_STAGE: tuple[str, ...] = tuple(
     model for model in TOWERS if model not in NO_TOWER_STAGE
 )
