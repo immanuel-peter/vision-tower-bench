@@ -57,6 +57,37 @@ def test_projector_intervals_read_only_geometry_and_correspondence(
     assert set(FIGURE_SCRIPT.projector_intervals()) == {"depth-matched", "navi"}
 
 
+def test_projector_intervals_prefers_longest_delimited_suffix_match(
+    tmp_path, monkeypatch
+):
+    bootstrap = tmp_path / "bootstrap"
+    bootstrap.mkdir()
+    advantage = {"first_advantage": {"point_estimate": 0.1, "lower": 0.0, "upper": 0.2}}
+    for model in ("hy4", "mini_hy4", "mini-hy4"):
+        (
+            bootstrap / f"geometry-depth-matched-{model}-projected-vs-tower.json"
+        ).write_text(json.dumps(advantage))
+    monkeypatch.setattr(FIGURE_SCRIPT, "RESULTS", tmp_path)
+    monkeypatch.setattr(FIGURE_SCRIPT, "PROJECTORS", ("hy4", "mini_hy4", "mini-hy4"))
+
+    rows = FIGURE_SCRIPT.projector_intervals()["depth-matched"]
+    assert {row[0] for row in rows} == {"hy4", "mini_hy4", "mini-hy4"}
+
+
+def test_projector_intervals_rejects_partial_slug_suffix(tmp_path, monkeypatch):
+    bootstrap = tmp_path / "bootstrap"
+    bootstrap.mkdir()
+    advantage = {"first_advantage": {"point_estimate": 0.1, "lower": 0.0, "upper": 0.2}}
+    (bootstrap / "geometry-depth-matched-not_hy4-projected-vs-tower.json").write_text(
+        json.dumps(advantage)
+    )
+    monkeypatch.setattr(FIGURE_SCRIPT, "RESULTS", tmp_path)
+    monkeypatch.setattr(FIGURE_SCRIPT, "PROJECTORS", ("hy4",))
+
+    with pytest.raises(ValueError):
+        FIGURE_SCRIPT.projector_intervals()
+
+
 def test_label_budget_series_overlays_standardized_directory(tmp_path, monkeypatch):
     bundle = tmp_path / "diagnostics/mimo26-tower-outlier-channel"
     bundle.mkdir(parents=True)

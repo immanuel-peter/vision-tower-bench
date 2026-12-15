@@ -143,10 +143,10 @@ def projector_intervals() -> dict[str, list[tuple[str, float, float, float]]]:
     for path in sorted(set(paths)):
         stem = path.stem.removesuffix("-projected-vs-tower")
         rest = stem.split("-", 1)[1]
-        matches = [tower for tower in PROJECTORS if rest.endswith(tower)]
-        if len(matches) != 1:
-            raise ValueError(f"cannot map {path} to one Projector")
-        model = matches[0]
+        matches = [tower for tower in PROJECTORS if rest.endswith(f"-{tower}")]
+        if not matches:
+            raise ValueError(f"cannot map {path} to a Projector")
+        model = max(matches, key=len)
         if (
             "projector_intervals" in overrides.get(model, {})
             and path.parent == RESULTS / "bootstrap"
