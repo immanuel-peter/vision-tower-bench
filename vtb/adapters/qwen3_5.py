@@ -64,7 +64,15 @@ FLASH_NEXT = Checkpoint(
     2560,
     "qwen-community-1.0",
 )
-CHECKPOINTS = {c.name: c for c in (QWEN27B, FLASH_NEXT)}
+QWEN4_35B_A3B = Checkpoint(
+    "qwen4_35b_a3b",
+    "immanuelpeter/Qwen4-35B-A3B-Vision",
+    "Qwen/Qwen4-35B-A3B",
+    "c06f0c19d9411aba77f8d5948f69ae825c7161cb",
+    2048,
+    "apache-2.0",
+)
+CHECKPOINTS = {c.name: c for c in (QWEN27B, FLASH_NEXT, QWEN4_35B_A3B)}
 MODEL_ID, SOURCE_REPO = QWEN27B.model_id, QWEN27B.repo
 
 
@@ -235,3 +243,8 @@ class Qwen3_5Adapter(QwenAdapter):
 class Qwen38FlashNextAdapter(QwenAdapter):
     checkpoint = FLASH_NEXT
     model_id = FLASH_NEXT.model_id
+
+
+class Qwen4_35B_A3BAdapter(QwenAdapter):
+    checkpoint = QWEN4_35B_A3B
+    model_id = QWEN4_35B_A3B.model_id

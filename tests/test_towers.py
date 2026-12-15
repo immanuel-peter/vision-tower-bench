@@ -97,6 +97,7 @@ PREPROCESSED = {
     "minimax_m31_flash": (1024, 1176),
     "qwen3_5": (784, 1536),
     "qwen38_flash_next": (784, 1536),
+    "qwen4_35b_a3b": (784, 1536),
     "mimo26_pro": (784, 1536),
     "mimo26_flash": (784, 1536),
     "gemma4": (900, 768),

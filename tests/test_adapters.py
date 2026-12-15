@@ -24,7 +24,11 @@ from vtb.adapters.muse_glimmer import MuseGlimmerAdapter
 from vtb.adapters.nemotron35 import Nemotron35BoltAdapter, Nemotron35SuperAdapter
 from vtb.adapters.nemotron_omni import NemotronOmniAdapter
 from vtb.adapters.pe import Inkling2MiniAdapter, Inkling2SmallAdapter, PELangLAdapter
-from vtb.adapters.qwen3_5 import Qwen3_5Adapter, Qwen38FlashNextAdapter
+from vtb.adapters.qwen3_5 import (
+    Qwen3_5Adapter,
+    Qwen4_35B_A3BAdapter,
+    Qwen38FlashNextAdapter,
+)
 from vtb.adapters.siglip2 import SigLIP2Adapter
 from vtb.extract import ADAPTERS
 from vtb.roster import ROSTER
@@ -40,6 +44,7 @@ EXPECTED = {
     KimiK26Adapter: (32, 16, 1152, 4608, 7168),
     Qwen3_5Adapter: (28, 14, 1152, 4608, 5120),
     Qwen38FlashNextAdapter: (28, 14, 1152, 4608, 2560),
+    Qwen4_35B_A3BAdapter: (28, 14, 1152, 4608, 2048),
     MuseGlimmerAdapter: (32, 16, 1536, 6144, 6656),
     Gemma4Adapter: (30, 10, 1152, 1152, 5376),
     GLM5Adapter: (32, 16, 1024, 4096, 4096),

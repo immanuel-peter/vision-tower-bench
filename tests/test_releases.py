@@ -295,6 +295,7 @@ def test_maintained_bundle_manifests_record_counts_and_shards():
     expected = {
         "MiniMax-M3.1-Flash-Vision": (515, 8),
         "Qwen3.8-Flash-Next-Vision": (327, 6),
+        "Qwen4-35B-A3B-Vision": (327, 6),
         "PixtralViT-Large-4": (272, 4),
         "MoonViT-K3.1-Pro": (165, 3),
         "Hy4-Flash-Vision": (435, 6),

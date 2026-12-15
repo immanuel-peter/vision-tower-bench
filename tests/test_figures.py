@@ -152,6 +152,7 @@ def test_roster_covers_the_registered_tower_suite():
         "inkling2_mini",
         "hy4_flash",
         "hy4",
+        "qwen4_35b_a3b",
     )
     assert set(FIGURE_SCRIPT.COLOUR) == set(FIGURE_SCRIPT.TOWERS)
     assert set(FIGURE_SCRIPT.DISPLAY) == set(FIGURE_SCRIPT.TOWERS)
