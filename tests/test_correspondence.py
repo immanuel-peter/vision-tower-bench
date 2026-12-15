@@ -13,6 +13,8 @@ from vtb.correspondence import (
     semantic_errors,
     token_dense_map,
 )
+from vtb.correspondence_run import extract_pair
+from vtb.feature_batch import FeatureBatch
 
 
 def test_dense_map_preserves_raster_order():
@@ -224,3 +226,42 @@ def test_bootstrap_rejects_nonfinite_pck_on_a_nonempty_pair(tmp_path, monkeypatc
     )
     with pytest.raises(ValueError, match="nonempty pair"):
         correspondence_bootstrap.main()
+
+
+@pytest.mark.parametrize("max_batch_size,expected_batches", [(1, [1, 1]), (None, [2])])
+def test_extract_pair_derives_single_image_mode_from_adapter(
+    max_batch_size, expected_batches
+):
+    observed = []
+
+    class FakeAdapter:
+        num_layers = 1
+
+        def preprocess(self):
+            return lambda image: torch.tensor([float(image)])
+
+        def collate(self, items):
+            return {"pixel_values": torch.stack(items)}
+
+        def extract(self, inputs, image_ids):
+            observed.append(len(image_ids))
+            tokens = inputs["pixel_values"].unsqueeze(-1).expand(-1, 4, 2)
+            yield FeatureBatch(
+                tokens=tokens,
+                image_ids=image_ids,
+                model_id="test/pair",
+                stage="tower",
+                layer_index=1,
+                num_layers=1,
+                resolution=28,
+            )
+
+    adapter = FakeAdapter()
+    if max_batch_size is not None:
+        adapter.max_batch_size = max_batch_size
+
+    pair = extract_pair(adapter, [3, 7])
+    assert observed == expected_batches
+    first, second = pair[("tower", 1)]
+    assert torch.equal(first, torch.full((4, 2), 3.0))
+    assert torch.equal(second, torch.full((4, 2), 7.0))

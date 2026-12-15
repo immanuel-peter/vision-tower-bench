@@ -31,7 +31,7 @@ def main() -> None:
         "--batch-size",
         type=int,
         default=None,
-        help="defaults to 1 for Kimi K3 and K3.1 Pro, 16 for other models",
+        help="defaults to the adapter's max_batch_size when declared, otherwise 16",
     )
     parser.add_argument(
         "--resolution",
@@ -79,13 +79,15 @@ def main() -> None:
         help="write only the named Stages at the final Tower layer",
     )
     args = parser.parse_args()
-    batch_one = args.model in {"moonvit_v2", "kimi_k31_pro"}
-    if args.batch_size is None:
-        args.batch_size = 1 if batch_one else 16
-    if batch_one and args.batch_size != 1:
-        parser.error(f"{args.model} requires --batch-size 1")
-
     adapter_class = ADAPTERS[args.model]
+    max_batch = getattr(adapter_class, "max_batch_size", None)
+    if args.batch_size is None:
+        args.batch_size = max_batch if max_batch is not None else 16
+    if max_batch is not None and not 1 <= args.batch_size <= max_batch:
+        if max_batch == 1:
+            parser.error(f"{args.model} requires --batch-size 1")
+        parser.error(f"{args.model} requires --batch-size <= {max_batch}")
+
     if args.resolution is None:
         args.resolution = getattr(adapter_class, "default_resolution", 448)
     if args.device is None:

@@ -69,10 +69,9 @@ def load_parts(dtype: torch.dtype, attention: str = "eager"):
 
 
 class KimiK26Adapter:
-    """Use batch size 1 without flash attention, as measured."""
-
     model_id = MODEL_ID
     default_resolution = 448
+    max_batch_size = 1
     stages = ("tower", "merged", "projected")
     collate = staticmethod(collate)
 
@@ -98,6 +97,10 @@ class KimiK26Adapter:
 
     @torch.inference_mode()
     def extract(self, inputs: Inputs, image_ids: list[str]) -> Iterator[FeatureBatch]:
+        if len(image_ids) != 1:
+            raise ValueError(
+                "Kimi extraction requires batch size 1 for reproducible attention"
+            )
         points = self.depth_points()
         captured: dict[int, torch.Tensor] = {}
         handles = []

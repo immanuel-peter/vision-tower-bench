@@ -368,12 +368,11 @@ class SPairPairs:
 
 
 DATASETS = {"scannet": ScanNetPairs, "navi": NAVIPairs, "spair": SPairPairs}
-BATCH_ONE = {"kimi_k26", "moonvit_v2", "kimi_k31_pro"}
 
 
-def extract_pair(adapter, images, model_name: str):
+def extract_pair(adapter, images):
     preprocess = adapter.preprocess()
-    if model_name in BATCH_ONE:
+    if getattr(adapter, "max_batch_size", None) == 1:
         sides = []
         for position, image in enumerate(images):
             inputs = adapter.collate([preprocess(image)])
@@ -504,7 +503,7 @@ def main() -> None:
         cells = score_pair(
             args.dataset,
             instance,
-            extract_pair(adapter, instance["images"], args.model),
+            extract_pair(adapter, instance["images"]),
             args,
         )
         row = {"pair_id": instance["id"], "cells": cells}
