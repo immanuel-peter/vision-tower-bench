@@ -123,11 +123,13 @@ def write_export_manifest(out: Path, checkpoint: Checkpoint) -> None:
 
 
 def export(out: Path, checkpoint: Checkpoint) -> None:
+    preprocessor = source_json(checkpoint, "preprocessor_config.json")
+    preprocessor.pop("auto_map", None)
     write_bundle(
         out,
         tower=load_source_tower(checkpoint),
         architecture="Qwen3_5VisionModel",
-        preprocessor=source_json(checkpoint, "preprocessor_config.json"),
+        preprocessor=preprocessor,
         license=Path(
             hf_hub_download(checkpoint.repo, "LICENSE", revision=checkpoint.revision)
         ),
