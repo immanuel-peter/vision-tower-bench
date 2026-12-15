@@ -1,7 +1,8 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 from PIL import Image
-from pathlib import Path
 
 from vtb.kitti import DEPTH_DIVISOR, paired_samples, read_depth, sample_key
 

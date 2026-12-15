@@ -19,27 +19,33 @@ from torch import nn
 from transformers import AutoConfig
 from transformers.dynamic_module_utils import get_class_from_dynamic_module
 
+from vtb.adapters import nemotron_omni
 from vtb.adapters.base import Inputs
-from vtb.adapters.common import default_device, make_batch
+from vtb.adapters.common import capture_outputs, default_device, make_batch
 from vtb.adapters.nemotron_omni import (
     DOWNSAMPLE,
     PATCH_SIZE,
     PROJECTOR_HIDDEN,
-    SOURCE_REPO as CODE_CONFIG_REPO,
-    SOURCE_REVISION as CODE_CONFIG_REVISION,
     VIT_WIDTH,
     NemotronOmniAdapter,
-    Preprocess as Preprocess,
     RMSNorm,
     SquaredReLU,
     attach_video_embedder,
     collate,
     pixel_shuffle,
 )
+from vtb.adapters.nemotron_omni import (
+    SOURCE_REPO as CODE_CONFIG_REPO,
+)
+from vtb.adapters.nemotron_omni import (
+    SOURCE_REVISION as CODE_CONFIG_REVISION,
+)
 from vtb.bundle import write_bundle
 from vtb.feature_batch import STAGES, FeatureBatch
 from vtb.provenance import open_release
 from vtb.shards import load_prefixed
+
+Preprocess = nemotron_omni.Preprocess
 
 # AutoConfig's cross-repository auto_map otherwise follows the code repo's main.
 RADIO_CODE_REVISION = "0057b339059c0b9e1b4ba996f975410ebbfdfcc8"
@@ -272,37 +278,18 @@ class Nemotron35Adapter(NemotronOmniAdapter):
 
     @torch.inference_mode()
     def extract(self, inputs: Inputs, image_ids: list[str]) -> Iterator[FeatureBatch]:
-        points = self.depth_points() if "tower" in self.selected_stages else []
-        captured: dict[int, torch.Tensor] = {}
-        handles = []
-
-        def capture(layer: int):
-            def hook(_module, _args, output):
-                captured[layer] = (
-                    output[0] if isinstance(output, tuple) else output
-                ).detach()
-
-            return hook
-
-        for layer in points:
-            handles.append(
-                self.model.radio_model.model.blocks[layer - 1].register_forward_hook(
-                    capture(layer)
-                )
-            )
         pixels = inputs["pixel_values"].to(self.device, torch.float32)
         if pixels.shape[0] != len(image_ids) or tuple(pixels.shape[-2:]) != (
             self.resolution,
             self.resolution,
         ):
-            for handle in handles:
-                handle.remove()
             raise ValueError("image IDs or raster dimensions do not match the input")
-        try:
+        points = self.depth_points() if "tower" in self.selected_stages else []
+        targets = {
+            layer: self.model.radio_model.model.blocks[layer - 1] for layer in points
+        }
+        with capture_outputs(targets) as captured:
             output = self.model(pixels)
-        finally:
-            for handle in handles:
-                handle.remove()
         skip = self.model.radio_model.model.patch_generator.num_skip
         for layer in points:
             yield make_batch(self, captured[layer][:, skip:], image_ids, "tower", layer)

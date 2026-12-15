@@ -33,6 +33,7 @@ from vtb.adapters import (
     pe,
 )
 from vtb.adapters.common import IMAGENET_MEAN, IMAGENET_STD
+from vtb.images import square_crop
 from vtb.models import hy4 as hy4_model
 from vtb.models import inkling2
 from vtb.parity import fixed_images
@@ -165,7 +166,7 @@ def mimo_reference(image: Image.Image, resolution: int) -> torch.Tensor:
         image_std=mimo26.IMAGE_STD,
     )
     return processor(
-        images=mimo26.square_crop(resolution)(image),
+        images=square_crop(resolution)(image),
         do_resize=False,
         return_tensors="pt",
     )["pixel_values"]

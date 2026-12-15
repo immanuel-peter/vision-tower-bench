@@ -187,7 +187,7 @@ def projector_matrix(out: Path) -> None:
         vmax=1,
         cmap=ListedColormap(("#f3ddd6", "#e6e8eb", "#dcebe4")),
     )
-    for y, model in enumerate(rows):
+    for y, _model in enumerate(rows):
         for x, key in enumerate(keys):
             suffix = "°" if "normal" in key else ""
             precision = 2 if suffix else 3
@@ -581,7 +581,7 @@ def semantic_forest(out: Path) -> None:
 
     rows.sort(key=lambda r: r[1])
     figure, axis = plt.subplots(figsize=(6.5, 0.62 * len(rows) + 1.4))
-    for y, (label, point, low, high) in enumerate(rows):
+    for y, (_label, point, low, high) in enumerate(rows):
         resolved = low > 0 or high < 0
         colour = COLOUR["dinov2"] if resolved else "0.55"
         axis.plot([low, high], [y, y], color=colour, linewidth=2)

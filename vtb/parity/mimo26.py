@@ -19,6 +19,7 @@ from safetensors.torch import load_file
 from transformers import AutoConfig, AutoImageProcessor, AutoModel
 from transformers.dynamic_module_utils import get_class_from_dynamic_module
 
+from vtb.adapters.common import capture_outputs
 from vtb.adapters.mimo26 import (
     FLASH,
     PRO,
@@ -133,27 +134,15 @@ def validate(
             inputs["pixel_values"], processed["pixel_values"], rtol=0, atol=5e-7
         )
         assert torch.equal(inputs["grid_thw"], processed["image_grid_thw"])
-        captured, handles = {}, []
-
-        def capture(key):
-            def hook(_module, _args, output):
-                captured[key] = output.detach()
-
-            return hook
-
-        for layer in adapter.depth_points():
-            handles.append(
-                parent.blocks[layer - 1].register_forward_hook(capture(layer))
-            )
-        handles.append(parent.merger.ln_q.register_forward_hook(capture("merged")))
-        try:
+        targets: dict[int | str, torch.nn.Module] = {
+            layer: parent.blocks[layer - 1] for layer in adapter.depth_points()
+        }
+        targets["merged"] = parent.merger.ln_q
+        with capture_outputs(targets) as captured:
             with torch.inference_mode():
                 projected = parent(
                     inputs["pixel_values"].to(device, dtype), inputs["grid_thw"]
                 )
-        finally:
-            for handle in handles:
-                handle.remove()
         case = {
             "resolution": resolution,
             "batch_size": len(images),

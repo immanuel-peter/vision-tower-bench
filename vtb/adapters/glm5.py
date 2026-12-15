@@ -12,6 +12,7 @@ from vtb.adapters.common import (
     CLIP_MEAN,
     CLIP_STD,
     PatchPreprocess,
+    capture_outputs,
     default_device,
     depth_points,
     make_batch,
@@ -111,29 +112,12 @@ class GLM5Adapter:
     @torch.inference_mode()
     def extract(self, inputs: Inputs, image_ids: list[str]) -> Iterator[FeatureBatch]:
         points = self.depth_points()
-        captured: dict[int, torch.Tensor] = {}
-        handles = []
-
-        def capture(layer: int):
-            def hook(_module, _args, output):
-                tokens = output[0] if isinstance(output, tuple) else output
-                captured[layer] = tokens.detach()
-
-            return hook
-
-        for layer in points:
-            handles.append(
-                self.model.blocks[layer - 1].register_forward_hook(capture(layer))
-            )
-
-        try:
+        targets = {layer: self.model.blocks[layer - 1] for layer in points}
+        with capture_outputs(targets) as captured:
             out = self.model(
                 inputs["hidden_states"].to(self.device, self.dtype),
                 inputs["grid_thw"].to(self.device),
             )
-        finally:
-            for handle in handles:
-                handle.remove()
 
         rows = len(image_ids)
         width = self.model.config.hidden_size

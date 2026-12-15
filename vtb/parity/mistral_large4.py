@@ -20,9 +20,9 @@ reference ``TransformerBlock`` does not forward the mask to attention anyway.
 """
 
 import argparse
-import os
 import importlib
 import json
+import os
 import platform
 import sys
 import time
@@ -35,10 +35,10 @@ import numpy as np
 import requests
 import torch
 import transformers
-from transformers import PixtralVisionModel
 from huggingface_hub import HfApi, hf_hub_download
 from PIL import Image
 from safetensors import safe_open
+from transformers import PixtralVisionModel
 
 from vtb.adapters import mistral_large4 as ml4
 from vtb.parity import compare, file_sha256
@@ -576,7 +576,10 @@ def run_parity(native, args, report) -> None:
         candidate_source = (
             f"release bundle {args.bundle}, AutoModel with trust_remote_code"
         )
-        load_candidate = lambda dtype: load_release(args.bundle, dtype)  # noqa: E731
+
+        def load_candidate(dtype):
+            return load_release(args.bundle, dtype)
+
         stage_fn = release_stages
         modeling = args.bundle / "modeling_pixtral_large4.py"
         report["candidate_modeling_sha256"] = (
@@ -584,12 +587,15 @@ def run_parity(native, args, report) -> None:
         )
     else:
         candidate_source = "convert() of the SHA256-verified shard tensors"
-        load_candidate = lambda dtype: ml4.build_parts(  # noqa: E731
-            *ml4.convert(native),
-            ml4.vision_config(source),
-            ml4.projector_config(source),
-            dtype,
-        )
+
+        def load_candidate(dtype):
+            return ml4.build_parts(
+                *ml4.convert(native),
+                ml4.vision_config(source),
+                ml4.projector_config(source),
+                dtype,
+            )
+
         stage_fn = candidate_stages
     report["candidate"] = candidate_source
     report["release_equals_adapter"] = []

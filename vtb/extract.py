@@ -1,15 +1,15 @@
 import argparse
 import json
 import time
-import torch
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+import torch
 from torch.utils.data import DataLoader
 
-from vtb.cache import ShardWriter
 from vtb.adapters.common import default_device
+from vtb.cache import ShardWriter
 from vtb.images import ImageFolder
 from vtb.roster import ROSTER
 
