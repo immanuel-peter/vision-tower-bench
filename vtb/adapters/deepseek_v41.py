@@ -1,3 +1,4 @@
+import json
 from collections.abc import Iterator
 from functools import partial
 from math import isqrt
@@ -25,9 +26,9 @@ from vtb.shards import load_prefixed
 
 MODEL_ID = "immanuelpeter/DeepSeek-ViT"
 
-SOURCE_REPO = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
-SOURCE_REVISION = "08c8657f02291e11b6f6b63e0e16014f8e748518"
-VISION_SHARD = "model-00001-of-00048.safetensors"
+SOURCE_REPO = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+SOURCE_REVISION = "1589ebaad349c28fa53ee02584ff0b48c1728522"
+SOURCE_INDEX = "model.safetensors.index.json"
 TOWER_PREFIX = "vision."
 ALIGNER_PREFIX = "aligner."
 TOWER_TENSORS = 259
@@ -43,39 +44,41 @@ def collate(samples: list[torch.Tensor]) -> Inputs:
     return {"patches": torch.stack(samples), "grid": torch.tensor([side, side])}
 
 
+def source_shards(prefix: str) -> list[str]:
+    index = Path(hf_hub_download(SOURCE_REPO, SOURCE_INDEX, revision=SOURCE_REVISION))
+    weight_map = json.loads(index.read_text())["weight_map"]
+    return sorted(
+        {shard for name, shard in weight_map.items() if name.startswith(prefix)}
+    )
+
+
+def source_tensors(prefix: str) -> dict[str, torch.Tensor]:
+    return load_prefixed(
+        SOURCE_REPO, source_shards(prefix), prefix, revision=SOURCE_REVISION
+    )
+
+
 def load_source_parts(dtype: torch.dtype = torch.bfloat16) -> tuple[ViT, Aligner]:
     tower = ViT()
-    weights = load_prefixed(
-        SOURCE_REPO, [VISION_SHARD], TOWER_PREFIX, revision=SOURCE_REVISION
+    tower.load_state_dict(
+        {
+            name: tensor.to(dtype)
+            for name, tensor in source_tensors(TOWER_PREFIX).items()
+        }
     )
-    tower.load_state_dict({name: tensor.to(dtype) for name, tensor in weights.items()})
     aligner = Aligner()
     aligner.load_state_dict(
         {
             name: tensor.to(dtype)
-            for name, tensor in load_prefixed(
-                SOURCE_REPO, [VISION_SHARD], ALIGNER_PREFIX, revision=SOURCE_REVISION
-            ).items()
+            for name, tensor in source_tensors(ALIGNER_PREFIX).items()
         }
     )
     return tower.to(dtype).eval(), aligner.to(dtype).eval()
 
 
 def export(out: Path) -> None:
-    expect_tensors(
-        load_prefixed(
-            SOURCE_REPO, [VISION_SHARD], TOWER_PREFIX, revision=SOURCE_REVISION
-        ),
-        TOWER_TENSORS,
-        "Tower",
-    )
-    expect_tensors(
-        load_prefixed(
-            SOURCE_REPO, [VISION_SHARD], ALIGNER_PREFIX, revision=SOURCE_REVISION
-        ),
-        PROJECTOR_TENSORS,
-        "Aligner",
-    )
+    expect_tensors(source_tensors(TOWER_PREFIX), TOWER_TENSORS, "Tower")
+    expect_tensors(source_tensors(ALIGNER_PREFIX), PROJECTOR_TENSORS, "Aligner")
 
     tower, aligner = load_source_parts()
     write_bundle(
@@ -96,7 +99,12 @@ def export(out: Path) -> None:
         },
         license=Path(hf_hub_download(SOURCE_REPO, "LICENSE", revision=SOURCE_REVISION)),
     )
-    write_manifest(out, SOURCE_REPO, SOURCE_REVISION, [VISION_SHARD])
+    write_manifest(
+        out,
+        SOURCE_REPO,
+        SOURCE_REVISION,
+        source_shards(TOWER_PREFIX) + source_shards(ALIGNER_PREFIX),
+    )
 
 
 def load_parts(dtype: torch.dtype) -> tuple[ViT, Aligner]:
