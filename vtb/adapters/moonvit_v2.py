@@ -31,7 +31,6 @@ PATCH_SIZE = 14
 MODEL_ID = "immanuelpeter/MoonViT-V2"
 PROJECTOR_FILE = "projector.safetensors"
 
-# Kimi K3 is where export reads both halves from.
 SOURCE_REPO = "moonshotai/Kimi-K3"
 PROJECTOR_SHARD = "model-00095-of-000096.safetensors"
 PROJECTOR_PREFIX = "mm_projector."
@@ -85,11 +84,10 @@ def load_projector_weights(dtype: torch.dtype, model_id: str = MODEL_ID) -> nn.M
 
 
 class MoonViTV2Adapter:
-    """Kimi K3 adapter; use batch size 1 without flash attention, as measured."""
-
     checkpoint = K3
     model_id = MODEL_ID
     default_resolution = 448
+    max_batch_size = 1
     stages = ("tower", "merged", "projected")
     collate = staticmethod(collate)
 
