@@ -1,8 +1,9 @@
-"""Qwen3.8 27B and Flash-Next: the published Towers against their pinned parents.
+"""Qwen3.8 27B, Flash-Next and Qwen4-35B-A3B: the published Towers against their pinned parents.
 
-Flash-Next's parent declares ``qwen4_exp``, so its features are also checked
-against that native class, independent of the ``qwen3_5_vision`` rewrite the
-bench and the release use.
+Flash-Next's parent declares ``qwen4_exp`` and Qwen4-35B-A3B's declares
+``qwen4_moe_vision``, whose class adds nothing to ``Qwen4ExpVisionModel``. Both
+are also checked against that native class, independent of the
+``qwen3_5_vision`` rewrite the bench and the release use.
 """
 
 from pathlib import Path
@@ -18,10 +19,12 @@ from vtb.adapters.qwen3_5 import (
     FLASH_NEXT,
     MERGE_SIZE,
     PATCH_SIZE,
+    QWEN4_35B_A3B,
     QWEN27B,
     TOWER_TENSORS,
     Checkpoint,
     Qwen3_5Adapter,
+    Qwen4_35B_A3BAdapter,
     Qwen38FlashNextAdapter,
     load_source_tower,
     load_tower,
@@ -37,7 +40,11 @@ from vtb.parity import (
     weights_match,
 )
 
-ADAPTERS = {QWEN27B: Qwen3_5Adapter, FLASH_NEXT: Qwen38FlashNextAdapter}
+ADAPTERS = {
+    QWEN27B: Qwen3_5Adapter,
+    FLASH_NEXT: Qwen38FlashNextAdapter,
+    QWEN4_35B_A3B: Qwen4_35B_A3BAdapter,
+}
 
 
 def release_dir(checkpoint: Checkpoint) -> Path:
@@ -103,7 +110,7 @@ def validate(
     report["forward"] = release_against_source(
         adapter, {"model": load_source_tower(checkpoint, dtype)}
     )
-    if checkpoint == FLASH_NEXT:
+    if checkpoint in (FLASH_NEXT, QWEN4_35B_A3B):
         adapter.model = load_tower(dtype, checkpoint).to(device)
         report["forward"].update(
             {
