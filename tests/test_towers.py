@@ -118,6 +118,7 @@ REJECTED_RESOLUTIONS = {
     "dinov3": [0, -16, 449, 511],
     "mimo26_pro": [0, -32, 240, 447],
     "qwen3_5": [0, -32, 447, 16],
+    "qwen4_35b_a3b": [0, -32, 447, 16],
     "mistral_large4": [440],
     "nemotron35_super": [0, 16, 33, 447],
     "pe_lang_l": [0, 224, 434, 462],
