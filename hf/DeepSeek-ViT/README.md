@@ -13,7 +13,8 @@ base_model:
 This repository packages DeepSeek-ViT and the two-layer MLP projector from
 [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214).
 
-Earlier weights: 1017 at [`41630d5`](https://huggingface.co/immanuelpeter/DeepSeek-ViT/tree/41630d5bc2f905b7158a4ccd6f151b0b16d1b1e6), original Flash at [`ddf337b`](https://huggingface.co/immanuelpeter/DeepSeek-ViT/tree/ddf337b9a2c324e747fae71ed8ea0112b733ab4c).
+- 1017 weights: [41630d5](https://huggingface.co/immanuelpeter/DeepSeek-ViT/tree/41630d5bc2f905b7158a4ccd6f151b0b16d1b1e6)
+- Original weights: [ddf337b](https://huggingface.co/immanuelpeter/DeepSeek-ViT/tree/ddf337b9a2c324e747fae71ed8ea0112b733ab4c)
 
 ## Contents
 
