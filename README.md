@@ -44,6 +44,7 @@ Four capability axes:
 | Kimi K2.6 | multimodal | [immanuelpeter/MoonViT-K2.6](https://huggingface.co/immanuelpeter/MoonViT-K2.6) |
 | Qwen3.8-27B | multimodal | [immanuelpeter/Qwen3.8-27B-Vision](https://huggingface.co/immanuelpeter/Qwen3.8-27B-Vision) |
 | Qwen3.8 Flash-Next | multimodal | [immanuelpeter/Qwen3.8-Flash-Next-Vision](https://huggingface.co/immanuelpeter/Qwen3.8-Flash-Next-Vision) |
+| Qwen4-35B-A3B | multimodal | [immanuelpeter/Qwen4-35B-A3B-Vision](https://huggingface.co/immanuelpeter/Qwen4-35B-A3B-Vision) |
 | Kimi K3 | multimodal | [immanuelpeter/MoonViT-V2](https://huggingface.co/immanuelpeter/MoonViT-V2) |
 | Kimi K3.1 Pro | multimodal | [immanuelpeter/MoonViT-K3.1-Pro](https://huggingface.co/immanuelpeter/MoonViT-K3.1-Pro) |
 | Gemma 4 31B | multimodal | [immanuelpeter/Gemma4-31B-Vision](https://huggingface.co/immanuelpeter/Gemma4-31B-Vision) |
@@ -95,7 +96,7 @@ VTB_PARITY_DEVICE=cuda uv run pytest tests/test_parity.py   # every release agai
 
 MIT covers code here, not weights. Published Towers keep their parent's terms, and each release ships its license.
 
-- Qwen3.8-27B, Muse Glimmer, Gemma 4, Inkling 2 Small, Inkling 2 Mini: Apache-2.0
+- Qwen3.8-27B, Qwen4-35B-A3B, Muse Glimmer, Gemma 4, Inkling 2 Small, Inkling 2 Mini: Apache-2.0
 - Qwen3.8 Flash-Next: Qwen Community License 1.0
 - GLM-5.3 Flash, DeepSeek-ViT, MiMoViT-2.6 Pro and Flash: MIT
 - Kimi K2.6, Kimi K3: Kimi License

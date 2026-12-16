@@ -226,6 +226,14 @@ ROSTER: tuple[Tower, ...] = (
         "#6b6ecf",
         4,
     ),
+    Tower(
+        "qwen4_35b_a3b",
+        "Qwen4 35B-A3B",
+        "immanuelpeter/Qwen4-35B-A3B-Vision",
+        "vtb.adapters.qwen3_5:Qwen4_35B_A3BAdapter",
+        "#ce6dbd",
+        8,
+    ),
 )
 SLUGS: tuple[str, ...] = tuple(tower.slug for tower in ROSTER)
 BY_SLUG: dict[str, Tower] = {tower.slug: tower for tower in ROSTER}

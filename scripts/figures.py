@@ -44,6 +44,7 @@ SOURCES = {
         "inkling2_mini": "geometry/inkling2_mini_geometry_depth_matched.json",
         "hy4_flash": "geometry/hy4_flash_geometry_depth_matched.json",
         "hy4": "geometry/hy4_geometry_depth_matched.json",
+        "qwen4_35b_a3b": "geometry/qwen4_35b_a3b_geometry_depth_matched.json",
     },
     "label_budget": "diagnostics/mimo26-tower-outlier-channel/label_budget_standardized.json",
     "label_budget_additional": [
