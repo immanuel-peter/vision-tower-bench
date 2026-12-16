@@ -11,13 +11,12 @@ from vtb.adapters.deepseek_v41 import (
     SOURCE_REVISION,
     TOWER_PREFIX,
     TOWER_TENSORS,
-    VISION_SHARD,
     DeepSeekV41Adapter,
     load_source_parts,
+    source_tensors,
 )
 from vtb.parity import bit_exact, release_against_source, weights_match
 from vtb.provenance import open_release
-from vtb.shards import load_prefixed
 
 
 def validate(device: str = "cpu", dtype: torch.dtype = torch.float32) -> dict:
@@ -26,9 +25,7 @@ def validate(device: str = "cpu", dtype: torch.dtype = torch.float32) -> dict:
         "weights": {
             part: weights_match(
                 load_file(release / filename),
-                load_prefixed(
-                    SOURCE_REPO, [VISION_SHARD], prefix, revision=SOURCE_REVISION
-                ),
+                source_tensors(prefix),
                 count,
                 extra_ok=True,
             )
