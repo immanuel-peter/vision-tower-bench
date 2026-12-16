@@ -24,8 +24,7 @@ This repository packages the Tower and learned merger from
 | `LICENSE` | | Apache License 2.0 |
 
 Qwen implements the learned merger inside `Qwen3_5VisionModel`, so this repository does
-not need a separate Projector file. The parent's `Qwen4MoeVisionModel` adds nothing to
-`Qwen3_5MoeVisionModel`, so the same tensors load into `Qwen3_5VisionModel` strictly.
+not need a separate Projector file.
 
 ## Architecture
 
@@ -46,9 +45,8 @@ See [`examples/inference.py`](examples/inference.py) for image feature extractio
 ## Validation
 
 The [parity check](https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/parity/qwen3_5.py) compares all 333 tensors with the pinned parent checkpoint using
-`torch.equal`. Fixed-image Tower, merged and projected outputs also match a Tower rebuilt
-from the parent's tensors bit-for-bit, and the native `Qwen4ExpVisionModel` from
-Transformers bit-for-bit, in FP32 on CPU and in BF16 on an NVIDIA H100 NVL.
+`torch.equal`. Fixed-image Tower and merged outputs also match the parent implementation
+bit-for-bit on CPU and in BF16 on an NVIDIA H100 NVL.
 
 ## Reproduction
 
