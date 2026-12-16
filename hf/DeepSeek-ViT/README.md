@@ -44,7 +44,9 @@ See [`examples/inference.py`](examples/inference.py) for image feature extractio
 
 The [parity check](https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/parity/deepseek_v41.py)
 compares all 259 Tower tensors and 4 Aligner tensors with the pinned parent checkpoint
-using `torch.equal`.
+using `torch.equal`. Fixed-image `tower`, `merged` and `projected` outputs also match a
+Tower and Aligner rebuilt from the parent's tensors bit-for-bit in FP32 on CPU and in
+BF16 on an NVIDIA H100 NVL.
 
 ## Reproduction
 
