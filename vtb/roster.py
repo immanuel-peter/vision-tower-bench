@@ -187,6 +187,14 @@ ROSTER: tuple[Tower, ...] = (
         8,
     ),
     Tower(
+        "nemochonk_nano",
+        "NemoChonk Nano",
+        "immanuelpeter/PixtralViT-Nano-5",
+        "vtb.adapters.mistral_large4:NemoChonkNanoAdapter",
+        "#de9ed6",
+        8,
+    ),
+    Tower(
         "pe_lang_l",
         "PE-Lang L",
         "timm/vit_pe_lang_large_patch14_448.fb",

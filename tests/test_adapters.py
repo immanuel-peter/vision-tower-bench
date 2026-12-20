@@ -18,7 +18,7 @@ from vtb.adapters.hy4 import Hy4Adapter, Hy4FlashAdapter
 from vtb.adapters.kimi_k26 import KimiK26Adapter
 from vtb.adapters.mimo26 import MiMo26FlashAdapter, MiMo26ProAdapter
 from vtb.adapters.minimax_m3 import MiniMaxM3Adapter, MiniMaxM31FlashAdapter
-from vtb.adapters.mistral_large4 import MistralLarge4Adapter
+from vtb.adapters.mistral_large4 import MistralLarge4Adapter, NemoChonkNanoAdapter
 from vtb.adapters.moonvit_v2 import KimiK31ProAdapter, MoonViTV2Adapter
 from vtb.adapters.muse_glimmer import MuseGlimmerAdapter
 from vtb.adapters.nemotron35 import Nemotron35BoltAdapter, Nemotron35SuperAdapter
@@ -57,6 +57,7 @@ EXPECTED = {
     MiMo26ProAdapter: (28, 14, 1280, 5120, 6144),
     MiMo26FlashAdapter: (28, 14, 1280, 5120, 4096),
     MistralLarge4Adapter: (32, 16, 2048, 2048, 6144),
+    NemoChonkNanoAdapter: (32, 16, 2048, 2048, 3072),
     PELangLAdapter: (32, None, 1024, None, None),
     Inkling2SmallAdapter: (32, 16, 1024, 4096, 4608),
     Inkling2MiniAdapter: (32, 16, 1024, 4096, 2304),

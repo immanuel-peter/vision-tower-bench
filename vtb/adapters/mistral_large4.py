@@ -6,10 +6,12 @@ halves, so ``wq`` and ``wk`` are permuted per head while renaming. Every other
 tensor is copied bit for bit.
 """
 
+import copy
 import json
 import os
 import re
 from collections.abc import Iterator
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
@@ -35,15 +37,63 @@ from vtb.models.pixtral_large4 import (
     PixtralLarge4VisionModel,
     encode,
 )
-from vtb.provenance import check_provenance, log_loaded
+from vtb.provenance import check_provenance, log_loaded, open_release
 from vtb.shards import load_prefixed
 
 ROOT = Path(__file__).resolve().parents[2]
-MODEL_ID = "immanuelpeter/PixtralViT-Large-4"
-RELEASE_DIR = ROOT / "hf" / "PixtralViT-Large-4"
+
+
+@dataclass(frozen=True)
+class Checkpoint:
+    name: str
+    model_id: str
+    repo: str
+    revision: str
+    shard: str
+    license_file: str = "LICENSE"
+    has_config_json: bool = True
+
+    @property
+    def release_dir(self) -> Path:
+        return ROOT / "hf" / self.model_id.split("/")[-1]
+
+    @property
+    def override(self) -> Path | None:
+        override = os.environ.get(f"VTB_{self.name.upper()}_BUNDLE")
+        return Path(override) if override else None
+
+    def bundle_dir(self) -> Path:
+        return self.override or self.release_dir
+
+    def open(self, bundle: Path | None = None) -> Path:
+        local = bundle or self.override
+        if local is None and (self.release_dir / "model.safetensors").is_file():
+            local = self.release_dir
+        return open_release(self.model_id, self.repo, self.revision, bundle=local)
+
+
+LARGE_4 = Checkpoint(
+    "mistral_large4",
+    "immanuelpeter/PixtralViT-Large-4",
+    "mistralai/Mistral-Large-4-1T-A52B",
+    "f12dabdc0c1e99e7f7924461a6f308859b05af4d",
+    "consolidated-00053-of-00054.safetensors",
+)
+NANO_5 = Checkpoint(
+    "nemochonk_nano",
+    "immanuelpeter/PixtralViT-Nano-5",
+    "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07",
+    "consolidated-00003-of-00004.safetensors",
+    license_file="LICENSE.md",
+    has_config_json=False,
+)
+CHECKPOINTS = {item.name: item for item in (LARGE_4, NANO_5)}
+MODEL_ID = LARGE_4.model_id
+RELEASE_DIR = LARGE_4.release_dir
 MODELING_SOURCE = ROOT / "vtb/models/pixtral_large4.py"
-SOURCE_REPO = "mistralai/Mistral-Large-4-1T-A52B"
-SOURCE_REVISION = "f12dabdc0c1e99e7f7924461a6f308859b05af4d"
+SOURCE_REPO = LARGE_4.repo
+SOURCE_REVISION = LARGE_4.revision
 SOURCE_INDEX = "consolidated.safetensors.index.json"
 TOWER_PREFIX = "vision_encoder."
 PROJECTOR_PREFIXES = (
@@ -170,17 +220,33 @@ def convert(
     return tower, projector
 
 
-def source_json(filename: str) -> dict:
+def source_json(filename: str, checkpoint: Checkpoint = LARGE_4) -> dict:
     return json.loads(
         Path(
-            hf_hub_download(SOURCE_REPO, filename, revision=SOURCE_REVISION)
+            hf_hub_download(checkpoint.repo, filename, revision=checkpoint.revision)
         ).read_text()
     )
 
 
-def source_index() -> dict[str, str]:
+def source_config(checkpoint: Checkpoint = LARGE_4) -> dict:
+    if checkpoint.has_config_json:
+        return source_json("config.json", checkpoint)
+    base = copy.deepcopy(source_json("config.json", LARGE_4))
+    params = source_json("params.json", checkpoint)
+    vision = params["vision_encoder"]
+    base["text_config"]["hidden_size"] = params["dim"]
+    base["text_config"]["rms_norm_eps"] = params["norm_eps"]
+    base["spatial_merge_size"] = vision["spatial_merge_size"]
+    base["multimodal_projector_bias"] = vision["adapter_bias"]
+    base["projector_hidden_act"] = (
+        "gelu_pytorch_tanh" if vision.get("projector_gelu_tanh_approximate") else "gelu"
+    )
+    return base
+
+
+def source_index(checkpoint: Checkpoint = LARGE_4) -> dict[str, str]:
     """Vision tensor name to shard, discovered from the pinned index by prefix."""
-    weight_map = source_json(SOURCE_INDEX)["weight_map"]
+    weight_map = source_json(SOURCE_INDEX, checkpoint)["weight_map"]
     return {
         name: shard
         for name, shard in weight_map.items()
@@ -188,16 +254,16 @@ def source_index() -> dict[str, str]:
     }
 
 
-def source_weights() -> dict[str, torch.Tensor]:
+def source_weights(checkpoint: Checkpoint = LARGE_4) -> dict[str, torch.Tensor]:
     """Fetch only the vision tensors, by byte range, under their native names."""
-    index = source_index()
+    index = source_index(checkpoint)
     native = {}
     for prefix in SOURCE_PREFIXES:
         shards = sorted(
             {shard for name, shard in index.items() if name.startswith(prefix)}
         )
         for name, tensor in load_prefixed(
-            SOURCE_REPO, shards, prefix, revision=SOURCE_REVISION
+            checkpoint.repo, shards, prefix, revision=checkpoint.revision
         ).items():
             native[prefix + name] = tensor
     if set(native) != set(index):
@@ -205,19 +271,23 @@ def source_weights() -> dict[str, torch.Tensor]:
             f"vision tensors differ from the pinned index: {sorted(set(index) ^ set(native))[:5]}"
         )
     if any(tensor.dtype != torch.bfloat16 for tensor in native.values()):
-        raise ValueError("every Mistral Large 4 vision tensor should be BF16")
+        raise ValueError(f"every {checkpoint.name} vision tensor should be BF16")
     return native
 
 
-def vision_config(source: dict | None = None) -> PixtralLarge4VisionConfig:
-    source = source or source_json("config.json")
+def vision_config(
+    source: dict | None = None, checkpoint: Checkpoint = LARGE_4
+) -> PixtralLarge4VisionConfig:
+    source = source or source_config(checkpoint)
     settings = dict(source["vision_config"])
     settings.pop("model_type", None)
     return PixtralLarge4VisionConfig(**settings)
 
 
-def projector_config(source: dict | None = None) -> Mistral3Config:
-    source = source or source_json("config.json")
+def projector_config(
+    source: dict | None = None, checkpoint: Checkpoint = LARGE_4
+) -> Mistral3Config:
+    source = source or source_config(checkpoint)
     text = source["text_config"]
     vision = PixtralVisionConfig(
         **{k: v for k, v in source["vision_config"].items() if k != "model_type"}
@@ -262,27 +332,27 @@ def build_parts(
 
 def load_source_parts(
     dtype: torch.dtype = torch.bfloat16,
+    checkpoint: Checkpoint = LARGE_4,
 ) -> tuple[PixtralVisionModel, Mistral3MultiModalProjector]:
-    source = source_json("config.json")
-    tower_state, projector_state = convert(source_weights())
+    source = source_config(checkpoint)
+    tower_state, projector_state = convert(source_weights(checkpoint))
     return build_parts(
         tower_state,
         projector_state,
-        vision_config(source),
-        projector_config(source),
+        vision_config(source, checkpoint),
+        projector_config(source, checkpoint),
         dtype,
     )
 
 
-def bundle_dir() -> Path:
-    override = os.environ.get("VTB_MISTRAL_LARGE4_BUNDLE")
-    return Path(override) if override else RELEASE_DIR
+def bundle_dir(checkpoint: Checkpoint = LARGE_4) -> Path:
+    return checkpoint.bundle_dir()
 
 
 def load_bundle_parts(
-    bundle: Path, dtype: torch.dtype
+    bundle: Path, dtype: torch.dtype, checkpoint: Checkpoint = LARGE_4
 ) -> tuple[PixtralVisionModel, Mistral3MultiModalProjector]:
-    check_provenance(bundle, SOURCE_REPO, SOURCE_REVISION)
+    check_provenance(bundle, checkpoint.repo, checkpoint.revision)
     tower_config = PixtralLarge4VisionConfig.from_pretrained(
         bundle, local_files_only=True
     )
@@ -310,13 +380,19 @@ def load_bundle_projector(
 
 def load_parts(
     dtype: torch.dtype,
+    checkpoint: Checkpoint = LARGE_4,
 ) -> tuple[PixtralVisionModel, Mistral3MultiModalProjector]:
-    bundle = bundle_dir()
+    bundle = checkpoint.bundle_dir()
     if (bundle / "model.safetensors").is_file():
-        log_loaded(MODEL_ID, str(bundle))
-        return load_bundle_parts(bundle, dtype)
-    log_loaded(MODEL_ID, f"parent checkpoint {SOURCE_REPO}@{SOURCE_REVISION}")
-    return load_source_parts(dtype)
+        log_loaded(checkpoint.model_id, str(bundle))
+        return load_bundle_parts(bundle, dtype, checkpoint)
+    if checkpoint is LARGE_4:
+        log_loaded(
+            checkpoint.model_id,
+            f"parent checkpoint {checkpoint.repo}@{checkpoint.revision}",
+        )
+        return load_source_parts(dtype, checkpoint)
+    return load_bundle_parts(checkpoint.open(), dtype, checkpoint)
 
 
 def projector_settings(source: dict) -> dict:
@@ -336,11 +412,15 @@ def projector_settings(source: dict) -> dict:
     }
 
 
-def export_manifest(native: dict[str, torch.Tensor], shards: list[str]) -> dict:
+def export_manifest(
+    native: dict[str, torch.Tensor],
+    shards: list[str],
+    checkpoint: Checkpoint = LARGE_4,
+) -> dict:
     renamed = {name: remap_key(name) for name in sorted(native)}
     return {
-        "source_repo": SOURCE_REPO,
-        "source_revision": SOURCE_REVISION,
+        "source_repo": checkpoint.repo,
+        "source_revision": checkpoint.revision,
         "source_index": SOURCE_INDEX,
         "source_shards": list(shards),
         "tensors": len(native),
@@ -359,11 +439,11 @@ def export_manifest(native: dict[str, torch.Tensor], shards: list[str]) -> dict:
     }
 
 
-def export(out: Path) -> None:
+def export(out: Path, checkpoint: Checkpoint = LARGE_4) -> None:
     """Rename to HF Pixtral and Mistral3 names, permuting ``wq`` and ``wk`` rows; values are never cast."""
-    native = source_weights()
-    shards = sorted(set(source_index().values()))
-    source = source_json("config.json")
+    native = source_weights(checkpoint)
+    shards = sorted(set(source_index(checkpoint).values()))
+    source = source_config(checkpoint)
     tower_state, projector_state = convert(native)
     if any(
         t.dtype != torch.bfloat16
@@ -371,7 +451,7 @@ def export(out: Path) -> None:
     ):
         raise ValueError("expected BF16 tensors")
     out.mkdir(parents=True, exist_ok=True)
-    config = vision_config(source)
+    config = vision_config(source, checkpoint)
     config.architectures = ["PixtralLarge4VisionModel"]
     config.dtype = "bfloat16"
     config.auto_map = {
@@ -388,15 +468,19 @@ def export(out: Path) -> None:
             },
         },
         configs={"projector_config.json": projector_settings(source)},
-        preprocessor=source_json("processor_config.json")["image_processor"],
-        license=Path(hf_hub_download(SOURCE_REPO, "LICENSE", revision=SOURCE_REVISION)),
+        preprocessor=source_json("processor_config.json", LARGE_4)["image_processor"],
+        license=Path(
+            hf_hub_download(
+                checkpoint.repo, checkpoint.license_file, revision=checkpoint.revision
+            )
+        ),
         files={
             "modeling_pixtral_large4.py": MODELING_SOURCE,
             "LICENSE-CODE": ROOT / "LICENSE",
         },
     )
-    copy_assets(RELEASE_DIR, out)
-    base = export_manifest(native, shards)
+    copy_assets(checkpoint.release_dir, out)
+    base = export_manifest(native, shards, checkpoint)
     write_manifest(
         out,
         base["source_repo"],
@@ -442,7 +526,8 @@ def projector_stages(
 
 
 class MistralLarge4Adapter:
-    model_id = MODEL_ID
+    checkpoint = LARGE_4
+    model_id = LARGE_4.model_id
     default_resolution = 448
     stages = ("tower", "merged", "projected")
     collate = staticmethod(collate)
@@ -457,7 +542,7 @@ class MistralLarge4Adapter:
         self.device = default_device() if device is None else device
         self.dtype = dtype
         Preprocess(self.resolution)  # Reject unsupported grids before loading weights.
-        tower, projector = load_parts(dtype)
+        tower, projector = load_parts(dtype, self.checkpoint)
         self.model = tower.to(self.device)
         self.projector = projector.to(self.device)
         self.num_layers = self.model.config.num_hidden_layers
@@ -482,3 +567,8 @@ class MistralLarge4Adapter:
         )
         yield make_batch(self, merged, image_ids, "merged", self.num_layers)
         yield make_batch(self, projected, image_ids, "projected", self.num_layers)
+
+
+class NemoChonkNanoAdapter(MistralLarge4Adapter):
+    checkpoint = NANO_5
+    model_id = NANO_5.model_id
