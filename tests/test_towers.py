@@ -6,6 +6,7 @@ Release correctness, conversions and forwards are checked against each parent in
 import json
 import os
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -17,10 +18,14 @@ from torchvision import transforms
 from transformers import (
     AutoImageProcessor,
     DINOv3ViTModel,
+    MuseGlimmerVisionConfig,
     PixtralImageProcessor,
     PixtralVisionConfig,
     PixtralVisionModel,
     Qwen2VLImageProcessor,
+)
+from transformers.models.muse_glimmer.modeling_muse_glimmer import (
+    MuseGlimmerVisionPatchEmbedder,
 )
 
 from vtb.adapters import (
@@ -862,3 +867,42 @@ def test_hy4_forward_returns_stages_in_the_published_tuple():
                 torch.testing.assert_close(hidden[depth][i : i + 1], single[depth])
             torch.testing.assert_close(merged[i : i + 1], single_merged)
             torch.testing.assert_close(projected[i : i + 1], single_projected)
+
+
+def test_muse_glimmer_release_uses_ij_position_encoding():
+    shipped = json.loads(
+        (Path(__file__).parents[1] / "hf/Muse-Glimmer-Vision/config.json").read_text()
+    )
+    assert shipped["use_ij_pos_encoding"] is True
+    config = MuseGlimmerVisionConfig(
+        hidden_size=2,
+        intermediate_size=4,
+        num_attention_heads=2,
+        num_hidden_layers=1,
+        patch_size=2,
+        patch_temporal=1,
+        merge_size=2,
+        pos_emb_height=4,
+        pos_emb_width=4,
+        max_position_embeddings=16,
+        layer_types=["full_attention"],
+    )
+    embedder = MuseGlimmerVisionPatchEmbedder(config).eval()
+    rows, cols = torch.meshgrid(
+        torch.arange(4, dtype=torch.float32),
+        torch.arange(4, dtype=torch.float32),
+        indexing="ij",
+    )
+    with torch.no_grad():
+        embedder.patch_embedding.weight.zero_()
+        embedder.position_embedding_table.weight.copy_(
+            torch.stack([rows.flatten(), cols.flatten()], dim=-1)
+        )
+        # Non-square (h=2, w=4): row coordinates vary along axis 0, column along axis 1.
+        out = embedder(torch.zeros(8, 12), torch.tensor([[1, 2, 4]])).reshape(2, 4, 2)
+    expected_rows = (torch.arange(2, dtype=torch.float32) + 0.5) * (4 / 2) - 0.5
+    expected_cols = (torch.arange(4, dtype=torch.float32) + 0.5) * (4 / 4) - 0.5
+    expected = torch.stack(
+        torch.meshgrid(expected_rows, expected_cols, indexing="ij"), dim=-1
+    )
+    torch.testing.assert_close(out, expected, rtol=0, atol=1e-5)
