@@ -147,6 +147,7 @@ def test_roster_covers_the_registered_tower_suite():
         "mimo26_flash",
         "qwen38_flash_next",
         "mistral_large4",
+        "nemochonk_nano",
         "pe_lang_l",
         "inkling2_small",
         "inkling2_mini",

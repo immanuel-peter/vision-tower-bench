@@ -39,6 +39,7 @@ SOURCES = {
         "qwen38_flash_next": "geometry/qwen38_flash_next_geometry_depth_matched.json",
         "minimax_m31_flash": "geometry/minimax_m31_flash_geometry_depth_matched.json",
         "mistral_large4": "geometry/mistral_large4_geometry_depth_matched.json",
+        "nemochonk_nano": "geometry/nemochonk_nano_geometry_depth_matched.json",
         "kimi_k31_pro": "geometry/kimi_k31_pro_geometry_depth_matched.json",
         "inkling2_small": "geometry/inkling2_small_geometry_depth_matched.json",
         "inkling2_mini": "geometry/inkling2_mini_geometry_depth_matched.json",
