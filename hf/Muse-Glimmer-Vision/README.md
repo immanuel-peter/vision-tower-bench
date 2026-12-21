@@ -5,13 +5,15 @@ library_name: transformers
 tags:
 - vision
 base_model:
-- meta-models/Muse-Glimmer-30B
+- meta-models/Muse-Glimmer-1.5-30B
 ---
 
 # Muse Glimmer Vision
 
 This repository packages the Tower and Projector from
-[Muse-Glimmer-30B](https://huggingface.co/meta-models/Muse-Glimmer-30B).
+[Muse-Glimmer-1.5-30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B).
+
+- 1.0 weights: [bd2fdc6](https://huggingface.co/immanuelpeter/Muse-Glimmer-Vision/tree/bd2fdc6e2cbf709f18c2c8b65b2186440b202b5f)
 
 ## Contents
 
@@ -46,9 +48,10 @@ also match the parent implementation bit-for-bit on CPU and in BF16 on an NVIDIA
 ## Reproduction
 
 The [export script](https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/adapters/muse_glimmer.py)
-reads the Tower and Projector ranges from both `meta-models/Muse-Glimmer-30B` shards. It
-removes the parent prefixes, preserves the original BF16 weights, and extracts the image
-section of the parent processor configuration. The script pins the parent revision.
+reads the Tower and Projector ranges from `model-00012-of-00012.safetensors` in
+`meta-models/Muse-Glimmer-1.5-30B`. It removes the parent prefixes, preserves the
+original BF16 weights, and extracts the image section of the parent processor
+configuration. The script pins the parent revision.
 
 ## Credits
 

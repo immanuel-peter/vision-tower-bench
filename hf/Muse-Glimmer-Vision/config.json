@@ -70,7 +70,9 @@
   "pos_emb_width": 32,
   "rope_parameters": {
     "rope_theta": 10000.0,
-    "rope_type": "default"
+    "rope_type": "axial"
   },
-  "transformers_version": "5.15.1"
+  "transformers_version": "5.17.0",
+  "use_ij_pos_encoding": true,
+  "video_compression_ratio": 4
 }

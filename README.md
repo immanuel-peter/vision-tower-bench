@@ -40,7 +40,7 @@ Four capability axes:
 | DINOv3 ViT-L/16 | self-supervised control | [facebook/dinov3-vitl16-pretrain-lvd1689m](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m) |
 | SigLIP2-SO400M | contrastive control | [google/siglip2-so400m-patch14-384](https://huggingface.co/google/siglip2-so400m-patch14-384) |
 | PE-Lang L | language-aligned control | [timm/vit_pe_lang_large_patch14_448.fb](https://huggingface.co/timm/vit_pe_lang_large_patch14_448.fb) |
-| Muse Glimmer | multimodal | [immanuelpeter/Muse-Glimmer-Vision](https://huggingface.co/immanuelpeter/Muse-Glimmer-Vision) |
+| Muse Glimmer 1.5 | multimodal | [immanuelpeter/Muse-Glimmer-Vision](https://huggingface.co/immanuelpeter/Muse-Glimmer-Vision) |
 | Kimi K2.6 | multimodal | [immanuelpeter/MoonViT-K2.6](https://huggingface.co/immanuelpeter/MoonViT-K2.6) |
 | Qwen3.8-27B | multimodal | [immanuelpeter/Qwen3.8-27B-Vision](https://huggingface.co/immanuelpeter/Qwen3.8-27B-Vision) |
 | Qwen3.8 Flash-Next | multimodal | [immanuelpeter/Qwen3.8-Flash-Next-Vision](https://huggingface.co/immanuelpeter/Qwen3.8-Flash-Next-Vision) |
