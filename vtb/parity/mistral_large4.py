@@ -442,7 +442,9 @@ def identity_report(
         checkpoint.repo, revision=checkpoint.revision, files_metadata=True
     )
     lfs = next(
-        item.lfs.sha256 for item in metadata.siblings if item.rfilename == checkpoint.shard
+        item.lfs.sha256
+        for item in metadata.siblings
+        if item.rfilename == checkpoint.shard
     )
     digest = file_sha256(shard)
     if digest != lfs:
