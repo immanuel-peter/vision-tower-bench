@@ -133,6 +133,23 @@ def test_label_budget_is_stratified_and_keeps_evaluation_splits_fixed():
     assert torch.equal(one_percent.test, full.test)
 
 
+def test_label_budget_sample_seed_changes_only_the_training_images():
+    labels = torch.arange(100).repeat_interleave(130)
+    full = probe_run.split_indices(len(labels))
+    parser = probe_run.build_parser()
+    required = ["--run", "run", "--labels", "labels.json"]
+    assert parser.parse_args(required).sample_seed == 0
+
+    default, first, second = (
+        probe_run.subsample_train(full, labels, 0.01, *seed)
+        for seed in ((), (0,), (1,))
+    )
+    assert torch.equal(default.train, first.train)
+    assert set(first.train.tolist()) != set(second.train.tolist())
+    assert torch.equal(first.val, second.val)
+    assert torch.equal(first.test, second.test)
+
+
 def test_label_budget_uses_the_requested_count_above_the_class_minimum():
     labels = torch.arange(5).repeat_interleave(40)
     full = probe_run.split_indices(len(labels))

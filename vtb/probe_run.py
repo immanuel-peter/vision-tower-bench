@@ -272,6 +272,12 @@ def build_parser() -> argparse.ArgumentParser:
         "test splits remain unchanged",
     )
     parser.add_argument(
+        "--sample-seed",
+        type=int,
+        default=0,
+        help="seed choosing which training images --label-fraction labels",
+    )
+    parser.add_argument(
         "--learning-rates",
         type=float,
         nargs="+",
@@ -310,7 +316,9 @@ def main() -> None:
         image_count = len(image_ids)
         labels = torch.tensor([label_map[i] for i in image_ids])
         full_split = split_indices(len(image_ids))
-        split = subsample_train(full_split, labels, args.label_fraction)
+        split = subsample_train(
+            full_split, labels, args.label_fraction, args.sample_seed
+        )
 
         features = tokens.float()
         if args.match_capacity:
@@ -341,6 +349,7 @@ def main() -> None:
                 probe.build(args.readout, features.shape[-1], num_classes)
             ),
             "label_fraction": args.label_fraction,
+            "sample_seed": args.sample_seed,
             "standardize_channels": args.standardize_channels,
             "train_images": len(split.train),
             "full_train_images": len(full_split.train),
@@ -394,6 +403,7 @@ def main() -> None:
                     "retraining_seeds": list(range(args.seeds)),
                 },
                 "label_fraction": args.label_fraction,
+                "sample_seed": args.sample_seed,
                 "standardize_channels": args.standardize_channels,
                 "train_images": cells[0]["train_images"] if cells else 0,
                 "full_train_images": cells[0]["full_train_images"] if cells else 0,
