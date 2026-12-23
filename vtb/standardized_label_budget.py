@@ -25,7 +25,9 @@ def main():
         tokens, ids, meta = cache.load(args.run, stage, layer)
         labels = torch.tensor([labels_by_id[i] for i in ids])
         full_split = probe_run.split_indices(len(ids))
-        split = probe_run.subsample_train(full_split, labels, args.label_fraction)
+        split = probe_run.subsample_train(
+            full_split, labels, args.label_fraction, args.sample_seed
+        )
         features = tokens.float()
         features = fit_reducer(features, split, args.width, standardize_channels=True)(
             features
@@ -45,6 +47,7 @@ def main():
                 )
             ),
             label_fraction=args.label_fraction,
+            sample_seed=args.sample_seed,
             train_images=len(split.train),
             full_train_images=len(full_split.train),
         )
@@ -54,6 +57,7 @@ def main():
         method=probe_run.reducer_method(standardize_channels=True),
         images=len(ids),
         label_fraction=args.label_fraction,
+        sample_seed=args.sample_seed,
         train_images=len(split.train),
         full_train_images=len(full_split.train),
         cells=cells,
