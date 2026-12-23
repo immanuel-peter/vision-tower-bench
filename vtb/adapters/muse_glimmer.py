@@ -34,9 +34,9 @@ MODEL_ID = "immanuelpeter/Muse-Glimmer-Vision"
 PROJECTOR_FILE = "projector.safetensors"
 PROJECTOR_CONFIG = "projector_config.json"
 
-SOURCE_REPO = "meta-models/Muse-Glimmer-30B"
-SOURCE_REVISION = "a4e59da52a7bc87ae7251dd5545c0dd437c44b68"
-SHARDS = ("model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors")
+SOURCE_REPO = "meta-models/Muse-Glimmer-1.5-30B"
+SOURCE_REVISION = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
+SHARDS = ("model-00012-of-00012.safetensors",)
 TOWER_PREFIX = "model.vision_tower."
 ADAPTER_PREFIX = "model.vision_adapter."
 PROJECTION_PREFIX = "model.vision_projection."
