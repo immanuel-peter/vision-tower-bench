@@ -235,6 +235,8 @@ class Reference(torch.nn.Module):
         self.vision_language_adapter = vision.VisionLanguageAdapter(
             args.hidden_size, params["dim"], args.adapter_bias
         )
+        if encoder.get("projector_gelu_tanh_approximate"):
+            self.vision_language_adapter.gelu = torch.nn.GELU(approximate="tanh")
         if (
             not args.add_pre_mm_projector_layer_norm
             or args.mm_projector_id != "patch_merge"
@@ -433,26 +435,30 @@ def native_from_shard(shard: Path) -> dict[str, torch.Tensor]:
 
 
 def identity_report(
-    shard: Path, bundle: Path | None
+    shard: Path, bundle: Path | None, checkpoint: ml4.Checkpoint = ml4.LARGE_4
 ) -> tuple[dict, dict[str, torch.Tensor]]:
     started = time.time()
     metadata = HfApi().model_info(
-        ml4.SOURCE_REPO, revision=ml4.SOURCE_REVISION, files_metadata=True
+        checkpoint.repo, revision=checkpoint.revision, files_metadata=True
     )
-    lfs = next(item.lfs.sha256 for item in metadata.siblings if item.rfilename == SHARD)
+    lfs = next(
+        item.lfs.sha256
+        for item in metadata.siblings
+        if item.rfilename == checkpoint.shard
+    )
     digest = file_sha256(shard)
     if digest != lfs:
         raise ValueError(f"{shard} SHA256 {digest} does not match the pinned LFS {lfs}")
     native = native_from_shard(shard)
-    index = ml4.source_index()
-    if set(native) != set(index) or set(index.values()) != {SHARD}:
+    index = ml4.source_index(checkpoint)
+    if set(native) != set(index) or set(index.values()) != {checkpoint.shard}:
         raise ValueError("local shard tensors differ from the pinned index")
-    ranged = ml4.source_weights()
+    ranged = ml4.source_weights(checkpoint)
     report = {
-        "source_repo": ml4.SOURCE_REPO,
-        "source_revision": ml4.SOURCE_REVISION,
+        "source_repo": checkpoint.repo,
+        "source_revision": checkpoint.revision,
         "resolved_commit": metadata.sha,
-        "shard": SHARD,
+        "shard": checkpoint.shard,
         "shard_sha256": digest,
         "shard_lfs_sha256": lfs,
         "vision_tensors": len(native),
@@ -548,8 +554,9 @@ def run_parity(native, args, report) -> None:
     device = torch.device(args.device)
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
-    source = ml4.source_json("config.json")
-    params = ml4.source_json("params.json")
+    checkpoint = getattr(args, "checkpoint", ml4.LARGE_4)
+    source = ml4.source_config(checkpoint)
+    params = ml4.source_json("params.json", checkpoint)
     vision, layers = import_reference(fetch_reference(args.reference_root))
     layers.memory_efficient_attention = REFERENCE_ATTENTION[args.reference_attention]
     report["reference"] = {
@@ -818,6 +825,7 @@ def run(
     device: str = "cuda",
     identity_only: bool = False,
     reference_attention: str = "efficient",
+    checkpoint: ml4.Checkpoint = ml4.LARGE_4,
 ) -> dict:
     args = argparse.Namespace(
         out=out,
@@ -827,10 +835,13 @@ def run(
         resolutions=resolutions or [448, 1540],
         device=device,
         reference_attention=reference_attention,
+        checkpoint=checkpoint,
     )
     started = time.time()
-    shard = Path(hf_hub_download(ml4.SOURCE_REPO, SHARD, revision=ml4.SOURCE_REVISION))
-    identity, native = identity_report(shard, bundle)
+    shard = Path(
+        hf_hub_download(checkpoint.repo, checkpoint.shard, revision=checkpoint.revision)
+    )
+    identity, native = identity_report(shard, bundle, checkpoint)
     report = {
         "environment": {
             "python": platform.python_version(),
@@ -873,22 +884,30 @@ def run(
     return report
 
 
-def validate(device: str = "cuda", dtype: torch.dtype | None = None) -> dict:
+def validate(
+    checkpoint: ml4.Checkpoint = ml4.LARGE_4,
+    device: str = "cuda",
+    dtype: torch.dtype | None = None,
+) -> dict:
     """The FP32 reference at 1540 px needs a GPU, so parity runs on CUDA only."""
     root = Path(
         os.environ.get(
             "VTB_MISTRAL_REFERENCE", cache_root().parent / "vtb-mistral-reference"
         )
     )
+    local = checkpoint.bundle_dir()
     bundle = (
-        ml4.bundle_dir() if (ml4.bundle_dir() / "model.safetensors").is_file() else None
+        local
+        if (local / "model.safetensors").is_file()
+        else (None if checkpoint is ml4.LARGE_4 else checkpoint.open())
     )
     report = run(
-        root / "report.json",
+        root / f"report-{checkpoint.name}.json",
         root,
         bundle=bundle,
         resolutions=[448, 1540],
         device=str(device),
+        checkpoint=checkpoint,
     )
     release = report["identity"].get("release", {})
     report["passed"] = bool(

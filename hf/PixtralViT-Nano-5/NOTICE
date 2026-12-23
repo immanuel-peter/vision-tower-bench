@@ -1,0 +1,17 @@
+Attribution notice: 2026 - Mistral
+
+Weights: mistralai/NemoChonk-Nano-95B-A7B-Preview at 8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07,
+shard consolidated-00003-of-00004.safetensors.
+LICENSE is the parent's Mistral 5 Ecosystem Open-Weight License (LICENSE.md), copied byte for byte.
+It is a modified MIT license.
+
+Only the 272 vision encoder and 4 multimodal projector tensors are included. No language
+model weights. Tensor values are unchanged BF16. Names follow HF Pixtral and Mistral3, and
+the rows of each attention wq and wk are reordered per head from Mistral's interleaved
+rotary layout to HF's rotate-half layout. export_manifest.json maps every source
+tensor name to its new name.
+
+modeling_pixtral_large4.py, projector.py and examples/inference.py come from the
+vision-tower-bench repository under the MIT license in LICENSE-CODE. The modeling
+file subclasses transformers' PixtralVisionModel (Apache-2.0) and follows the
+numeric order of mistral-inference (Apache-2.0); it copies no code from either.
