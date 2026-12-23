@@ -23,7 +23,7 @@ SOURCES = {
     "geometry_stage_levels": {
         "dinov2": "geometry/deterministic/dinov2_geometry_depth_matched.json",
         "siglip2": "geometry/deterministic/siglip2_geometry_depth_matched.json",
-        "muse_glimmer": "geometry/deterministic/muse_glimmer_geometry_depth_matched.json",
+        "muse_glimmer": "geometry/muse_glimmer_geometry_depth_matched.json",
         "glm5": "geometry/glm5_geometry_depth_matched.json",
         "nemotron_omni": "geometry/nemotron_omni_geometry_depth_matched.json",
         "kimi_k26": "geometry/deterministic/kimi_k26_geometry_depth_matched.json",
@@ -82,7 +82,9 @@ NO_TOWER_STAGE = frozenset({"nemotron35_bolt"})
 TOWER_STAGE: tuple[str, ...] = tuple(
     model for model in TOWERS if model not in NO_TOWER_STAGE
 )
-OUTLIER_CHANNEL = frozenset({"mimo26_pro", "mimo26_flash", "mistral_large4"})
+OUTLIER_CHANNEL = frozenset(
+    {"mimo26_pro", "mimo26_flash", "mistral_large4", "nemochonk_nano"}
+)
 OUTLIER_NOTE = "\u2020 outlier channels dominate the final Tower layer"
 PALETTE: tuple[str, ...] = tuple(tower.colour for tower in ROSTER)
 COLOUR: dict[str, str] = dict(zip(TOWERS, PALETTE, strict=True))
@@ -350,7 +352,7 @@ def occlusion(out: Path) -> None:
     axis.set_ylabel("top-1 accuracy")
     axis.set_title(
         "Recognition under occlusion\n"
-        "MiMo V2.6, Mistral Large 4 and Flash-Next Tower readouts are omitted after clean-readout failures",
+        "MiMo V2.6, Mistral Large 4, NemoChonk Nano and Flash-Next Tower readouts are omitted after clean-readout failures",
         fontsize=10,
     )
     axis.grid(alpha=0.25)
@@ -634,7 +636,7 @@ def stage_levels(out: Path) -> None:
     axis.set_xlabel("Stage, at the deepest Relative Depth")
     axis.set_ylabel("DIODE depth (d1), matched")
     axis.set_title(
-        "Deepest-stage DIODE depth\nOriginal six Towers use the deterministic rerun",
+        "Deepest-stage DIODE depth\nKimi K2.6, Qwen3.8 and Kimi K3 use the deterministic rerun",
         fontsize=10,
     )
     axis.grid(alpha=0.25, axis="y")
